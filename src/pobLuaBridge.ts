@@ -699,7 +699,7 @@ abstract class PoBApiBase {
   async importItemsSkills(params: { json: string; clear_items?: boolean; clear_skills?: boolean; ignore_weapon_swap?: boolean }): Promise<any> {
     const res = await this.send({ action: "import_items_skills", params });
     if (!res.ok) throw new Error(res.error || "import_items_skills failed");
-    return { status: res.status, level: res.level, character: res.character };
+    return { status: res.status, level: res.level, character: res.character, keptWickerman: Array.isArray(res.keptWickerman) ? res.keptWickerman : [] };
   }
 }
 

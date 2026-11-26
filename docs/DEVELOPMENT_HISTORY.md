@@ -253,6 +253,12 @@ Adopted with review fixes:
 - **`generate_trade_url(s)` / `decode_trade_url`** build links offline (default); `use_api: true` makes one trade API request per link. A doc comment claimed the API was the default and that local links no longer load; both were wrong and are corrected. `search_trade_listings` and `use_api: true` fall under the suite's trade-API consent rule.
 - **`compare_gem_quality`**, **`search_eldritch_implicits`** (runtime read of PoB's `Data/ModEldritch.lua`; nothing redistributed), `Verify-PoBRuntime.ps1`: adopted as written.
 
+### Character import: Wickerman items, Full DPS flags, poe.ninja links (2026-11-25, from community-fork reports)
+
+- **Re-imports deleted Wickerman (3.30 Viscera) items.** `lua_import_character` uses the legacy `character-window/get-items` endpoint; PoB's clear pass deletes every equipped item, and its import only re-creates Viscera from `charData.wickerman` (the OAuth shape) or items with a `Viscera*` inventoryId. A community fork reported the legacy response carries none, so every re-import silently removed Head/Body/Arm/Leg. Lua `import_items_skills` now detaches the equipped Viscera before the clear pass when the response has no Viscera at all, and reattaches them (even if the import throws) into slots the import left empty. The result carries `keptWickerman`; the import report lists them. It also passes `guardian` and `wickerman` arrays through when present, as PoB's own `DownloadItems` does. Not verified against a live response with Viscera equipped (the only 3.30 test character had none). Tests: `PathOfBuilding/src/API/tests/import_wickerman_test.lua`.
+- **Full DPS flag warning.** PoB re-applies "include in Full DPS" only to groups whose gems still match, so a group changed in game comes back unflagged and FullDPS drops (reported as ~660k → ~150k). The import report now lists flagged groups with no flagged counterpart afterwards (matched on the active skill) and the FullDPS change. Tests: `tests/unit/lostFullDpsGroups.test.ts`.
+- **`lua_import_pobb` accepts poe.ninja PoB links** (`/poe1/pob/{id}`; its `/raw/` endpoint serves an export code, decoded locally). Same change in poe-data-mcp's `parse_pob`. Tests: `tests/unit/parsePobImportInput.test.ts`.
+
 ### Lua parse check in CI-less environments
 
 The repo's Lua uses `goto continue` (LuaJIT / 5.2+), so `luaparse` must be told `{ luaVersion: "5.3" }` — the default 5.1 parser fails with `'=' expected near 'continue'` on untouched, working code. A quick syntax gate before restarting PoB:

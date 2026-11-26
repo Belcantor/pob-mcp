@@ -296,6 +296,7 @@ describe('PoBLuaApiClient', () => {
         status: '^2Items and skills successfully imported.',
         level: 92,
         character: { name: 'Hero', level: 92, class: 'Saboteur', league: 'Standard' },
+        keptWickerman: [],
       });
       expect(result).not.toHaveProperty('ok');
     });

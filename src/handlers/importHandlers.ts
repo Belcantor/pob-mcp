@@ -209,8 +209,33 @@ interface BuildSnapshot {
     index: number;
     label: string;
     slot: string;
-    gems: Array<{ name: string; level: number; quality: number }>;
+    includeInFullDPS: boolean;
+    gems: Array<{ name: string; level: number; quality: number; isSupport?: boolean }>;
   }>;
+}
+
+/**
+ * Groups flagged "include in Full DPS" before an import that have no flagged
+ * counterpart after it. Groups match on their first non-support gem name (the
+ * skill), falling back to the label. Exported for tests.
+ */
+export function lostFullDpsGroups(
+  before: Pick<BuildSnapshot, "socketGroups">,
+  after: Pick<BuildSnapshot, "socketGroups">
+): string[] {
+  const skillOf = (g: BuildSnapshot["socketGroups"][number]): string | undefined =>
+    g.gems.find((x) => !x.isSupport && !/ Support$/.test(x.name))?.name;
+  const key = (g: BuildSnapshot["socketGroups"][number]): string =>
+    (skillOf(g) ?? g.label ?? "").toLowerCase();
+  const flaggedAfter = new Set(after.socketGroups.filter((g) => g.includeInFullDPS).map(key));
+  const lost: string[] = [];
+  for (const g of before.socketGroups) {
+    if (!g.includeInFullDPS) continue;
+    const k = key(g);
+    if (k && flaggedAfter.has(k)) continue;
+    lost.push(skillOf(g) ?? (g.label || `group ${g.index}`));
+  }
+  return lost;
 }
 
 /** Stat keys we surface in the diff — kept short, focused on actionable numbers. */
@@ -269,6 +294,7 @@ async function captureBuildSnapshot(
             name: gem.name,
             level: typeof gem.level === "number" ? gem.level : 0,
             quality: typeof gem.quality === "number" ? gem.quality : 0,
+            isSupport: gem.is_support === true,
           });
         }
       }
@@ -276,6 +302,7 @@ async function captureBuildSnapshot(
         index: typeof g.index === "number" ? g.index : 0,
         label: typeof g.label === "string" ? g.label : "",
         slot: typeof g.slot === "string" ? g.slot : "",
+        includeInFullDPS: g.includeInFullDPS === true,
         gems: gemList,
       });
     }
@@ -534,13 +561,15 @@ export async function handleImportCharacter(
       );
     }
 
+    let keptWickerman: string[] = [];
     try {
-      await luaClient.importItemsSkills({
+      const itemsRes = await luaClient.importItemsSkills({
         json: itemsJson,
         clear_items: clearItems,
         clear_skills: clearSkills,
         ignore_weapon_swap: ignoreWeaponSwap,
       });
+      keptWickerman = Array.isArray(itemsRes?.keptWickerman) ? itemsRes.keptWickerman : [];
     } catch (err) {
       throw new Error(
         `import_items_skills failed after the passive tree was already imported: ${(err as Error).message}. ` +
@@ -639,10 +668,38 @@ export async function handleImportCharacter(
     lines.push(`## Items`);
     lines.push(...buildItemsDiff(before, after));
 
+    if (keptWickerman.length > 0) {
+      lines.push("");
+      lines.push(
+        `Kept Wickerman items: ${keptWickerman.join(", ")}. The PoE API did not send any Viscera, so the ones ` +
+          `already equipped in PoB were left in place. If they changed in game, update them by hand.`
+      );
+    }
+
     // Skills diff.
     lines.push("");
     lines.push(`## Skills`);
     lines.push(...buildSkillsDiff(before, after));
+
+    // Full DPS flag loss: PoB carries "include in Full DPS" over only for groups whose
+    // gems still match, so a group changed in game comes back with the flag off.
+    const fullDpsLost = lostFullDpsGroups(before, after);
+    if (fullDpsLost.length > 0) {
+      lines.push("");
+      lines.push(`## ⚠️ Full DPS flags`);
+      lines.push(
+        `These groups counted toward Full DPS before the import and no matching group does now: ` +
+          fullDpsLost.join("; ") + "."
+      );
+      const b = before.stats.FullDPS, a = after.stats.FullDPS;
+      if (typeof b === "number" && typeof a === "number") {
+        lines.push(`FullDPS: ${Math.round(b).toLocaleString("en-US")} → ${Math.round(a).toLocaleString("en-US")}.`);
+      }
+      lines.push(
+        `Re-enable with \`toggle_socket_group\` (\`include_in_full_dps: true\`, plus \`count\` for minions) ` +
+          `before reading Full DPS.`
+      );
+    }
 
     // Bandit note — always show since it's never available from the API.
     lines.push("");
@@ -712,6 +769,10 @@ interface PobImportTarget {
   xmlUrl: string;
   /** URL to fetch JSON metadata from, or null if not available */
   metaUrl: string | null;
+  /** xmlUrl returns a PoB export code (base64+zlib) instead of XML */
+  encoded?: boolean;
+  /** Page URL to show in the import notes, when it differs from xmlUrl minus "/xml" */
+  pageUrl?: string;
 }
 
 /**
@@ -726,6 +787,10 @@ interface PobImportTarget {
  *   poedb.tw
  *     https://poedb.tw/us/PathOfBuilding?id=E22R8MtObaQv
  *     https://poedb.tw/pt/PathOfBuilding?id=E22R8MtObaQv
+ *
+ *   poe.ninja (its raw endpoint serves an export code, not XML)
+ *     https://poe.ninja/poe1/pob/9c713
+ *     https://poe.ninja/pob/9c713
  */
 /**
  * Decode a raw PoB export code (what PoB's Import/Export tab "Generate" produces:
@@ -756,7 +821,7 @@ export function decodePobExportCode(input: string): string | null {
   return xml;
 }
 
-function parsePobImportInput(urlOrId: string): PobImportTarget {
+export function parsePobImportInput(urlOrId: string): PobImportTarget {
   const trimmed = urlOrId.trim();
 
   // ── poedb.tw ──────────────────────────────────────────────────────────────
@@ -775,6 +840,21 @@ function parsePobImportInput(urlOrId: string): PobImportTarget {
       source: "poedb.tw",
       xmlUrl: `https://poedb.tw/pob/${id}/xml`,
       metaUrl: null, // poedb.tw has no JSON metadata endpoint
+    };
+  }
+
+  // ── poe.ninja ─────────────────────────────────────────────────────────────
+  // https://poe.ninja/poe1/pob/{id} → raw export code at /poe1/pob/raw/{id}
+  const ninjaMatch = trimmed.match(/poe\.ninja\/(?:poe1\/)?pob\/(?:raw\/)?([A-Za-z0-9_-]+)/);
+  if (ninjaMatch) {
+    const id = ninjaMatch[1];
+    return {
+      displayId: id,
+      source: "poe.ninja",
+      xmlUrl: `https://poe.ninja/poe1/pob/raw/${id}`,
+      metaUrl: null,
+      encoded: true,
+      pageUrl: `https://poe.ninja/poe1/pob/${id}`,
     };
   }
 
@@ -817,6 +897,7 @@ function parsePobImportInput(urlOrId: string): PobImportTarget {
     `Cannot parse build URL or ID from: "${trimmed}". ` +
       `Supported: pobb.in URLs (https://pobb.in/abc123), ` +
       `poedb.tw URLs (https://poedb.tw/us/PathOfBuilding?id=abc123), ` +
+      `poe.ninja PoB links (https://poe.ninja/poe1/pob/abc12), ` +
       `or a bare pobb.in ID (abc123).`
   );
 }
@@ -894,12 +975,18 @@ export async function handleImportPobb(
     const { displayId: id, source, xmlUrl, metaUrl } = target;
 
     // Fetch XML (required) and metadata (optional) — in parallel when both present.
-    const [xml, metaText] = decodedXml
+    const [fetched, metaText] = decodedXml
       ? [decodedXml, null]
       : await Promise.all([
           fetchBuildUrl(xmlUrl, `XML for ${id} (${source})`),
           metaUrl ? fetchBuildUrl(metaUrl, `metadata for ${id}`).catch(() => null) : Promise.resolve(null),
         ]);
+    let xml = fetched;
+    if (target.encoded) {
+      const decoded = decodePobExportCode(fetched);
+      if (!decoded) throw new Error(`${source} returned something that is not a PoB export code for ${id}.`);
+      xml = decoded;
+    }
 
     // Parse the metadata JSON (best-effort — don't fail if malformed).
     let title: string = id;
@@ -977,7 +1064,7 @@ export async function handleImportPobb(
       // Auto-context summary: key stats + top issues.
       const summaryLines: string[] = [];
       const metaHeaderParts: string[] = [
-        xmlUrl ? `Imported from ${source}: ${xmlUrl.replace(/\/xml$/, "")}` : `Imported from a pasted ${source}`,
+        xmlUrl ? `Imported from ${source}: ${target.pageUrl ?? xmlUrl.replace(/\/xml$/, "")}` : `Imported from a pasted ${source}`,
       ];
       if (metaClass) metaHeaderParts.push(`Class: ${metaClass}`);
       if (metaSkill) metaHeaderParts.push(`Main skill: ${metaSkill}`);

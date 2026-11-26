@@ -769,7 +769,7 @@ export function getLuaToolSchemas(): any[] {
     },
     {
       name: "lua_import_character",
-      description: "Import a character from the official PoE API into the currently loaded build (replaces tree, items, and gems). Requires a build loaded via lua_load_build or lua_new_build. If account_name is omitted, falls back to POE_ACCOUNT_NAME. Set POE_SESSION_ID env var for private profiles.",
+      description: "Import a character from the official PoE API into the currently loaded build (replaces tree, items, and gems). The API sends no Wickerman (Viscera) items, so any already equipped in PoB are kept and listed in the report; a group whose gems changed in game can lose its 'include in Full DPS' flag, which the report warns about. Requires a build loaded via lua_load_build or lua_new_build. If account_name is omitted, falls back to POE_ACCOUNT_NAME. Set POE_SESSION_ID env var for private profiles.",
       inputSchema: {
         type: "object",
         properties: {
@@ -818,7 +818,7 @@ export function getLuaToolSchemas(): any[] {
     },
     {
       name: "lua_import_pobb",
-      description: "Load a Path of Building build from a pobb.in or poedb.tw URL (or bare pobb.in ID) into PoB. Accepts: pobb.in URLs (https://pobb.in/abc123), user-namespaced pobb.in URLs (https://pobb.in/u/user/abc123), bare pobb.in IDs (abc123), or poedb.tw URLs (https://poedb.tw/us/PathOfBuilding?id=abc123). Fetches the build XML, opens it in PoB, and returns a stat summary. In TCP mode this opens the build in the running PoB GUI. Also accepts a raw PoB export code (the string from PoB's Import/Export tab 'Generate' button, URL-safe base64 + zlib), decoded locally with no fetch.",
+      description: "Load a Path of Building build from a pobb.in or poedb.tw URL (or bare pobb.in ID) into PoB. Accepts: pobb.in URLs (https://pobb.in/abc123), user-namespaced pobb.in URLs (https://pobb.in/u/user/abc123), bare pobb.in IDs (abc123), poedb.tw URLs (https://poedb.tw/us/PathOfBuilding?id=abc123), or poe.ninja PoB links (https://poe.ninja/poe1/pob/abc12). Fetches the build XML, opens it in PoB, and returns a stat summary. In TCP mode this opens the build in the running PoB GUI. Also accepts a raw PoB export code (the string from PoB's Import/Export tab 'Generate' button, URL-safe base64 + zlib), decoded locally with no fetch.",
       inputSchema: {
         type: "object",
         properties: {
