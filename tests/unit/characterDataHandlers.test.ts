@@ -308,6 +308,24 @@ describe('handleSyncCharacterCache', () => {
     expect(inv.eldritch_implicits.helmet.searing).toBe('x');
   });
 
+  it('does not let Wickerman Viscera slots overwrite gear (Body viscera vs Body Armour)', async () => {
+    await writeFixtures();
+    const ctx = makeContext(makeLuaClient({
+      getItems: jest.fn<() => Promise<any[]>>().mockResolvedValue([
+        { id: 1, slot: 'Body Armour', name: 'Fate Carapace, Loricated Ringmail', baseName: 'Loricated Ringmail', rarity: 'RARE', raw: '' },
+        { id: 2, slot: 'Body', name: 'Lesser Elemental Essence', baseName: 'Elemental Essence', rarity: 'NORMAL', raw: '' },
+        { id: 3, slot: 'Head', name: "Lesser Noble's Head", baseName: "Noble's Head", rarity: 'NORMAL', raw: '' },
+      ]),
+    }));
+
+    await handleSyncCharacterCache(ctx, tmpDir, ['inventory'], false);
+    const inv = JSON.parse(await fs.readFile(path.join(tmpDir, 'inventory.json'), 'utf-8'));
+
+    expect(inv.equipped.body.name).toBe('Fate Carapace, Loricated Ringmail');
+    expect(inv.equipped.head).toBeUndefined();
+    expect(inv.equipped.helmet.name).toBe('Old Hat');
+  });
+
   it('dry_run reports changes without writing', async () => {
     await writeFixtures();
     const ctx = makeContext(makeItemsClient());
