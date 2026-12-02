@@ -576,6 +576,31 @@ describe('importHandlers', () => {
       ).rejects.toThrow(/lua_reload_build/);
     });
 
+    it('bandit passed: report confirms it without asking the user', async () => {
+      stubImportFetches();
+      const { client } = createFakeBridge();
+      const ctx = makeContext(client);
+
+      const result = await handleImportCharacter(ctx, 'account#1234', 'Hero', 'pc', { bandit: 'Alira' });
+      const text = result.content[0].text;
+
+      expect(text).toContain('Bandit set to **Alira**');
+      expect(text).not.toContain('manual step required');
+      expect(text).not.toContain('ask the user');
+    });
+
+    it('bandit omitted: report still flags the manual step', async () => {
+      stubImportFetches();
+      const { client } = createFakeBridge();
+      const ctx = makeContext(client);
+
+      const result = await handleImportCharacter(ctx, 'account#1234', 'Hero');
+      const text = result.content[0].text;
+
+      expect(text).toContain('manual step required');
+      expect(text).toContain('Ask the user which bandit');
+    });
+
     it('output includes ## Stats, ## Items, ## Skills, ## Preserved sections', async () => {
       stubImportFetches();
       const { client } = createFakeBridge();

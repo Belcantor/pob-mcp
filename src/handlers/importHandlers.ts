@@ -703,7 +703,7 @@ export async function handleImportCharacter(
 
     // Bandit note — always show since it's never available from the API.
     lines.push("");
-    lines.push(`## ⚠️ Bandit choice (manual step required)`);
+    lines.push(bandit ? `## Bandit choice` : `## ⚠️ Bandit choice (manual step required)`);
     lines.push(
       bandit
         ? `Bandit set to **${bandit}** (passed as parameter).`
@@ -719,7 +719,7 @@ export async function handleImportCharacter(
     lines.push("");
     lines.push(
       bandit
-        ? `To change it: ask the user which bandit they chose, then call \`set_config\` with \`bandit\` = "None"/"Alira"/"Kraityn"/"Oak".`
+        ? `No action needed. To change it later, call \`set_config\` with \`bandit\` = "None"/"Alira"/"Kraityn"/"Oak".`
         : `Ask the user which bandit they chose (or check their in-game quest log under "Deal with the Bandits"), ` +
           `then call \`set_config\` with \`bandit\` = "None"/"Alira"/"Kraityn"/"Oak". Alternatively, pass \`bandit\` directly to \`lua_import_character\`.`
     );

@@ -189,7 +189,9 @@ export async function handleLuaLoadBuild(
     let xml = buildXml;
     let resolvedPath = '';
     if (buildName) {
-      resolvedPath = sanitizeBuildName(buildName, context.pobDirectory);
+      // Accept the bare build name PoB shows, as lua_save_build does.
+      const fileName = /\.xml$/i.test(buildName) ? buildName : `${buildName}.xml`;
+      resolvedPath = sanitizeBuildName(fileName, context.pobDirectory);
       xml = await fs.readFile(resolvedPath, 'utf-8');
       // Use the build filename as the name if not specified
       if (!name) {
