@@ -330,10 +330,15 @@ const OVERCAP_MAP: Record<string, string> = {
   lightning: "LightningResistOverCap",
 };
 
-/** PoB slot name -> inventory.json equipped key ("Body Armour" -> body). */
+/**
+ * PoB slot name -> inventory.json equipped key ("Body Armour" -> body).
+ * Match exact PoB slot names only: the 3.30 Wickerman Viscera slots are named
+ * "Head", "Body", "Arm" and "Leg", so a bare "body" alias would let the Body
+ * viscera overwrite the body armour entry.
+ */
 function slotToKey(slot: string): string | null {
   const s = slot.toLowerCase().trim();
-  if (s === "body armour" || s === "body") return "body";
+  if (s === "body armour") return "body";
   const m = s.match(/^(weapon|ring)\s*(\d)$/);
   if (m) return `${m[1]}${m[2]}`;
   if (["helmet", "gloves", "boots", "amulet", "belt"].includes(s)) return s;
