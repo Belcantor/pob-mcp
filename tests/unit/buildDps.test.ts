@@ -1,5 +1,5 @@
 import { describe, it, expect, jest } from '@jest/globals';
-import { resolveBuildDps } from '../../src/utils/buildDps';
+import { buildDpsFor, resolveBuildDps } from '../../src/utils/buildDps';
 import { handleCheckBossReadiness } from '../../src/handlers/bossReadinessHandlers';
 
 describe('resolveBuildDps', () => {
@@ -20,6 +20,22 @@ describe('resolveBuildDps', () => {
 
   it('returns zero for missing stats', () => {
     expect(resolveBuildDps(null)).toEqual({ value: 0, label: 'DPS' });
+  });
+});
+
+describe('buildDpsFor', () => {
+  const s = { TotalDPS: 5, CombinedDPS: 6, MinionTotalDPS: 30, MinionCombinedDPS: 70, FullDPS: 900 };
+  it('reads the field each label stands for', () => {
+    expect(buildDpsFor(s, 'DPS')).toBe(6);
+    expect(buildDpsFor(s, 'Minion DPS')).toBe(70);
+    expect(buildDpsFor(s, 'Full DPS')).toBe(900);
+  });
+  it('agrees with resolveBuildDps on the label it picked', () => {
+    const r = resolveBuildDps(s);
+    expect(buildDpsFor(s, r.label)).toBe(r.value);
+  });
+  it('reads 0 for missing stats', () => {
+    expect(buildDpsFor(undefined, 'Minion DPS')).toBe(0);
   });
 });
 

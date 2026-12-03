@@ -1,5 +1,6 @@
 import type { AnyLuaClient } from "../pobLuaBridge.js";
 import { wrapHandler } from "../utils/errorHandling.js";
+import { type BuildDps, buildDpsFor, resolveBuildDps } from "../utils/buildDps.js";
 import {
   type CompareRow,
   describePaste,
@@ -21,6 +22,8 @@ export interface CompareCandidateArg {
 }
 
 interface Metrics {
+  /** The build's DPS on the measure chosen from the starting stats (see buildDpsFor). */
+  dps: number;
   fullDps: number;
   totalDps: number;
   ehp: number;
@@ -28,12 +31,13 @@ interface Metrics {
   es: number;
 }
 
-function metricsFrom(stats: Record<string, any>): Metrics {
+function metricsFrom(stats: Record<string, any>, basis: BuildDps['label']): Metrics {
   const num = (k: string) => {
     const v = Number(stats?.[k]);
     return Number.isFinite(v) ? v : 0;
   };
   return {
+    dps: buildDpsFor(stats, basis),
     fullDps: num('FullDPS'),
     totalDps: num('TotalDPS'),
     ehp: num('TotalEHP'),
@@ -81,7 +85,9 @@ export async function handleCompareItems(
     const originalRaw = originalId ? current?.raw : undefined;
     const addedIds: number[] = [];
 
-    const baseStats = metricsFrom(await lua.getStats());
+    const baseRaw = await lua.getStats();
+    const dpsBasis = resolveBuildDps(baseRaw).label;
+    const baseStats = metricsFrom(baseRaw, dpsBasis);
     const baseWarnings = await lua.getWarnings();
 
     const rows: CompareRow[] = [];
@@ -90,6 +96,7 @@ export async function handleCompareItems(
       rows.push({
         label: `${header.name || 'equipped'}`,
         baseline: true,
+        dps: baseStats.dps,
         fullDps: baseStats.fullDps,
         totalDps: baseStats.totalDps,
         ehp: baseStats.ehp,
@@ -113,12 +120,13 @@ export async function handleCompareItems(
         try {
           const added = await lua.addItem(text, slot);
           if (typeof added?.id === 'number') addedIds.push(added.id);
-          const stats = metricsFrom(await lua.getStats());
+          const stats = metricsFrom(await lua.getStats(), dpsBasis);
           const w = await lua.getWarnings();
           rows.push({
             label: candidate.label || `${header.name || 'item'}${header.name && header.base ? ` (${header.base})` : ''}`,
             price: price.price,
             priceChaos: price.chaos,
+            dps: stats.dps,
             fullDps: stats.fullDps,
             totalDps: stats.totalDps,
             ehp: stats.ehp,
@@ -126,7 +134,7 @@ export async function handleCompareItems(
             es: stats.es,
             warnings: w.count,
             addedWarnings: w.warnings.filter((x) => !baseWarnings.warnings.includes(x)),
-            dpsPct: pct(baseStats.fullDps, stats.fullDps),
+            dpsPct: pct(baseStats.dps, stats.dps),
             ehpPct: pct(baseStats.ehp, stats.ehp),
           });
         } catch (err) {
@@ -156,14 +164,14 @@ export async function handleCompareItems(
 
     let restoreNote = '';
     if (restore) {
-      const after = metricsFrom(await lua.getStats());
-      const back = Math.abs(after.fullDps - baseStats.fullDps) < 1 && Math.abs(after.ehp - baseStats.ehp) < 1;
+      const after = metricsFrom(await lua.getStats(), dpsBasis);
+      const back = Math.abs(after.dps - baseStats.dps) < 1 && Math.abs(after.ehp - baseStats.ehp) < 1;
       restoreNote = back
-        ? `${slot}: ${originalId ? 'original item restored' : 'slot emptied again'} (${after.fullDps.toFixed(0)} DPS, ${after.ehp.toFixed(0)} EHP — matches the start).`
-        : `⚠️ ${slot}: restore did NOT return to the starting numbers (now ${after.fullDps.toFixed(0)} DPS) — reload the build before saving.`;
+        ? `${slot}: ${originalId ? 'original item restored' : 'slot emptied again'} (${after.dps.toFixed(0)} ${dpsBasis}, ${after.ehp.toFixed(0)} EHP — matches the start).`
+        : `⚠️ ${slot}: restore did NOT return to the starting numbers (now ${after.dps.toFixed(0)} ${dpsBasis}) — reload the build before saving.`;
     }
 
-    const parts = [formatCompareTable(rows, { slot, chaosPerDiv })];
+    const parts = [formatCompareTable(rows, { slot, chaosPerDiv, dpsLabel: dpsBasis })];
     if (args.assume_quality) parts.push(`Quality assumed at ${args.assume_quality}% for pastes that do not state one.`);
     if (restoreNote) parts.push(restoreNote);
     if (failed.length) parts.push(`Skipped: ${failed.join('; ')}`);
