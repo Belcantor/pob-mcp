@@ -4,11 +4,15 @@ import {
   handleLuaStop,
   handleLuaGetBuildInfo,
   handleLuaNewBuild,
+  handleLuaLoadBuild,
   handleUpdateTreeDelta,
   handleSearchTreeNodes,
   handleCopyLoadout,
 } from '../../src/handlers/luaHandlers';
 import type { LuaHandlerContext } from '../../src/handlers/luaHandlers';
+import * as fsp from 'fs/promises';
+import * as os from 'os';
+import * as nodePath from 'path';
 
 function makeContext(luaClient: any = null, overrides: Partial<LuaHandlerContext> = {}): LuaHandlerContext {
   return {
@@ -414,5 +418,33 @@ describe('handleCopyLoadout', () => {
     const ctx = makeContext(client);
 
     await expect(handleCopyLoadout(ctx, { from: 'BUDGET' })).rejects.toThrow(/ambiguous/i);
+  });
+});
+
+// ── handleLuaLoadBuild ────────────────────────────────────────────────────────
+
+describe('handleLuaLoadBuild', () => {
+  it('adds .xml when build_name has no extension', async () => {
+    const dir = await fsp.mkdtemp(nodePath.join(os.tmpdir(), 'pob-load-'));
+    try {
+      await fsp.writeFile(nodePath.join(dir, 'My Build.xml'), '<PathOfBuilding></PathOfBuilding>');
+      const loadBuildXml = jest.fn<(...args: any[]) => Promise<void>>().mockResolvedValue(undefined);
+      const client = makeLuaClient({
+        loadBuildXml,
+        listSpecs: jest.fn<() => Promise<any>>().mockResolvedValue({ specs: [] }),
+        listItemSets: jest.fn<() => Promise<any>>().mockResolvedValue({ itemSets: [] }),
+        getStats: jest.fn<() => Promise<any>>().mockResolvedValue(null),
+      });
+      const ctx = makeContext(client, { pobDirectory: dir });
+
+      const result = await handleLuaLoadBuild(ctx, 'My Build');
+
+      expect(result.content[0].text).toContain('"My Build" loaded');
+      const call = loadBuildXml.mock.calls[0];
+      expect(call[1]).toBe('My Build');
+      expect(String(call[2])).toMatch(/My Build\.xml$/);
+    } finally {
+      await fsp.rm(dir, { recursive: true, force: true });
+    }
   });
 });
