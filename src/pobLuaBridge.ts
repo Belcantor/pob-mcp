@@ -135,7 +135,12 @@ abstract class PoBApiBase {
     return res.result;
   }
 
-  async loadBuildXml(xml: string, name = "API Build", path = ""): Promise<any> {
+  /**
+   * Load a build. In TCP mode (see the override) this replaces the build open in PoB,
+   * and PoB's Lua refuses with an UNSAVED_CHANGES error if that build has unsaved
+   * changes, unless opts.force is set. The headless bridge has no user build to lose.
+   */
+  async loadBuildXml(xml: string, name = "API Build", path = "", _opts: { force?: boolean } = {}): Promise<any> {
     const res = await this.send({ action: "load_build_xml", params: { xml, name } });
     if (!res.ok) throw new Error(res.error || "load_build_xml failed");
     return res;
@@ -1140,8 +1145,18 @@ export class PoBLuaTcpClient extends PoBApiBase {
    * through PoB's main:SetMode('BUILD',...) so the GUI switches to the build.
    * The base-class loadBuildXml sends 'load_build_xml' which TcpServer rejects.
    */
-  override async loadBuildXml(xml: string, name = "API Build", path = ""): Promise<any> {
-    const res = await this.send({ action: "open_build_xml", params: { xml, name, path } });
+  override async loadBuildXml(xml: string, name = "API Build", path = "", opts: { force?: boolean } = {}): Promise<any> {
+    // When the XML is just the file's content, have PoB open the file itself: PoB
+    // marks a build opened from XML text as modified (as for an import), so every
+    // build the API opened looked unsaved and tripped the unsaved-changes guard.
+    let fromFile = false;
+    if (path) {
+      try {
+        const onDisk = await fs.promises.readFile(path, "utf-8");
+        fromFile = onDisk.replace(/\r\n/g, "\n") === xml.replace(/\r\n/g, "\n");
+      } catch { /* no file: open from the XML */ }
+    }
+    const res = await this.send({ action: "open_build_xml", params: { xml, name, path, force: opts.force === true, fromFile } });
     if (!res.ok) throw new Error(res.error || "open_build_xml failed");
     // Brief wait for Build:Init to complete across frames before the next request.
     await new Promise(r => setTimeout(r, 300));

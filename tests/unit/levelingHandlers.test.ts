@@ -26,7 +26,7 @@ describe('handlePlanLeveling', () => {
 
     it('reads class from lua bridge when available', async () => {
       const luaClient = {
-        getBuildInfo: jest.fn<() => Promise<any>>().mockResolvedValue({ class: 'Templar', ascendancy: 'Inquisitor' }),
+        getBuildInfo: jest.fn<() => Promise<any>>().mockResolvedValue({ className: 'Templar', ascendClassName: 'Inquisitor' }),
         getSkills: jest.fn<() => Promise<any>>().mockResolvedValue({ groups: [], mainSocketGroup: 0 }),
       };
       const ctx = makeContext(luaClient);
@@ -37,7 +37,7 @@ describe('handlePlanLeveling', () => {
 
     it('arg class overrides lua bridge class', async () => {
       const luaClient = {
-        getBuildInfo: jest.fn<() => Promise<any>>().mockResolvedValue({ class: 'Witch', ascendancy: 'Occultist' }),
+        getBuildInfo: jest.fn<() => Promise<any>>().mockResolvedValue({ className: 'Witch', ascendClassName: 'Occultist' }),
         getSkills: jest.fn<() => Promise<any>>().mockResolvedValue({ groups: [], mainSocketGroup: 0 }),
       };
       const ctx = makeContext(luaClient);
@@ -55,7 +55,7 @@ describe('handlePlanLeveling', () => {
 
     it('reads main skill from lua bridge gem group', async () => {
       const luaClient = {
-        getBuildInfo: jest.fn<() => Promise<any>>().mockResolvedValue({ class: 'Witch', ascendancy: 'Necromancer' }),
+        getBuildInfo: jest.fn<() => Promise<any>>().mockResolvedValue({ className: 'Witch', ascendClassName: 'Necromancer' }),
         getSkills: jest.fn<() => Promise<any>>().mockResolvedValue({
           groups: [{ index: 0, gems: [{ name: 'Raise Zombie' }] }],
           mainSocketGroup: 0,

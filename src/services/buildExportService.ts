@@ -4,7 +4,8 @@ import fs from "fs/promises";
 import { atomicWriteFile } from "../utils/atomicWrite.js";
 import path from "path";
 import type { PoBBuild, SnapshotMetadata } from "../types.js";
-import { sanitizeBuildName } from "../utils/pathSanitizer.js";
+import { buildFileName, sanitizeBuildName } from "../utils/pathSanitizer.js";
+import { BuildXml } from "../utils/buildXml.js";
 
 export interface ExportOptions {
   outputName: string;
@@ -93,50 +94,24 @@ export class BuildExportService {
    * Update only the passive tree in an existing build file
    */
   async saveTree(buildService: any, options: SaveTreeOptions): Promise<{ message: string; backupPath?: string }> {
-    const buildPath = sanitizeBuildName(options.buildName, this.pobDirectory);
+    const fileName = buildFileName(options.buildName);
+    const buildPath = sanitizeBuildName(fileName, this.pobDirectory);
 
-    // Create backup if requested
+    // Edit the saved XML in place. The old parse-to-object-and-rebuild route
+    // reformatted the whole file and wrote masteries as <MasteryEffect> elements,
+    // which PoB never reads, so saving a tree dropped every mastery choice.
+    const original = await fs.readFile(buildPath, 'utf-8');
+    const document = new BuildXml(original);
+    const masteryEffects = options.masteryEffects === undefined
+      ? undefined
+      : Object.fromEntries(Object.entries(options.masteryEffects).map(([n, e]) => [n, Number(e)]));
+    const oldNodes = document.setTree(options.nodes.map(String), masteryEffects);
+
     let backupPath: string | undefined;
     if (options.backup !== false) {
-      backupPath = await this.createBackup(options.buildName);
+      backupPath = await this.createBackup(fileName);
     }
-
-    // Read existing build
-    const build = await buildService.readBuild(options.buildName);
-
-    // Update tree nodes
-    const spec = buildService.getActiveSpec(build);
-    if (!spec) {
-      throw new Error("No active spec found in build");
-    }
-
-    // Update nodes
-    const oldNodes = spec.nodes ? spec.nodes.split(',').map((n: string) => n.trim()).filter((n: string) => n.length > 0) : [];
-    spec.nodes = options.nodes.join(',');
-
-    // Update mastery effects if provided
-    if (options.masteryEffects) {
-      // Remove existing mastery effects
-      if (spec.MasteryEffect) {
-        delete spec.MasteryEffect;
-      }
-
-      // Add new mastery effects
-      const masteryEffects = Object.entries(options.masteryEffects).map(([nodeId, effectId]) => ({
-        node: nodeId,
-        effect: effectId.toString(),
-      }));
-
-      if (masteryEffects.length > 0) {
-        spec.MasteryEffect = masteryEffects;
-      }
-    }
-
-    // Generate updated XML
-    const xmlContent = this.buildToXML(build);
-
-    // Write to file
-    await atomicWriteFile(buildPath, xmlContent);
+    await atomicWriteFile(buildPath, document.toString());
 
     const nodesAdded = options.nodes.filter((n: string) => !oldNodes.includes(n)).length;
     const nodesRemoved = oldNodes.filter((n: string) => !options.nodes.includes(n)).length;

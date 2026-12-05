@@ -571,7 +571,7 @@ export async function handleAnalyzeBuildClusterJewels(context: ClusterJewelBuild
 
   const items = await luaClient.getItems();
   const clusterJewels = (items as any[]).filter((item: any) => {
-    const base: string = item.base || '';
+    const base: string = item.baseName || item.base || '';
     return (
       (base.includes('Cluster Jewel') ||
        base.includes('Large Jewel') ||
@@ -603,8 +603,8 @@ export async function handleAnalyzeBuildClusterJewels(context: ClusterJewelBuild
 
   for (const jewel of clusterJewels) {
     const raw: string = jewel.raw || '';
-    output += `### ${jewel.name || jewel.base} (${jewel.slot})\n`;
-    output += `Base: ${jewel.base}\n`;
+    output += `### ${jewel.name || jewel.baseName} (${jewel.slot})\n`;
+    output += `Base: ${jewel.baseName}\n`;
 
     // Find any known notable names mentioned in the raw item text
     const foundNotables = Object.keys(CLUSTER_NOTABLE_TAGS).filter(n => raw.includes(n));

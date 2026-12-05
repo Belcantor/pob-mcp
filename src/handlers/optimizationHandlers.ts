@@ -3,10 +3,9 @@ import type { AnyLuaClient } from "../pobLuaBridge.js";
 import type { BuildService } from "../services/buildService.js";
 import type { TreeService } from "../services/treeService.js";
 import type { OptimizationConstraints } from "../types/optimization.js";
-import fs from "fs/promises";
 import { analyzeDefenses, formatDefensiveAnalysis } from "../defensiveAnalyzer.js";
 import { wrapHandler } from "../utils/errorHandling.js";
-import { sanitizeBuildName } from "../utils/pathSanitizer.js";
+import { openNamedBuild } from "../utils/liveBuild.js";
 
 export interface OptimizationHandlerContext {
   buildService: BuildService;
@@ -32,25 +31,9 @@ export async function handleAnalyzeDefenses(
       throw new Error('Lua client not initialized.');
     }
 
-    // Only reload from disk if a different build (or no build) is currently loaded.
-    // If the same build is already loaded, preserve the current spec/item set selection.
-    const requested = buildName.replace(/\.xml$/i, '');
-    const basename = (n: string) => n.split(/[/\\]/).pop() ?? n;
-    let needsLoad = true;
-    try {
-      const info = await luaClient.getBuildInfo();
-      const loaded = (info?.name ?? '').replace(/\.xml$/i, '');
-      // Accept exact match OR basename match (handles path prefix differences)
-      if (loaded && (loaded === requested || basename(loaded) === basename(requested))) {
-        needsLoad = false; // same build — keep current Lua state
-      }
-    } catch { /* no build loaded yet */ }
-
-    if (needsLoad) {
-      const buildPath = sanitizeBuildName(buildName, context.pobDirectory);
-      const buildXml = await fs.readFile(buildPath, 'utf-8');
-      await luaClient.loadBuildXml(buildXml, buildName, buildPath);
-    }
+    // Keeps the live state (unsaved edits included) when this build is already open;
+    // errors on a name with no file instead of analysing whichever build is open.
+    await openNamedBuild(luaClient, context.pobDirectory, buildName, { replaceOpen: true });
 
     // Get stats from PoB
     const stats = await luaClient.getStats();
@@ -110,16 +93,10 @@ export async function handleSuggestOptimalNodes(
     const luaClient = context.getLuaClient();
     if (!luaClient) throw new Error('Lua client not initialized');
 
-    // Load build from disk if buildName refers to an existing file, otherwise
-    // assume a build is already loaded in the Lua bridge (in-memory workflow)
+    // No name: use the open build. A name with no file is an error rather than a
+    // silent analysis of whichever build is open.
     if (buildName) {
-      const buildPath = sanitizeBuildName(buildName, context.pobDirectory);
-      try {
-        const buildXml = await fs.readFile(buildPath, 'utf-8');
-        await luaClient.loadBuildXml(buildXml, buildName, buildPath);
-      } catch {
-        // Build file not found — use whichever build is currently loaded in Lua bridge
-      }
+      await openNamedBuild(luaClient, context.pobDirectory, buildName, { replaceOpen: true });
     }
 
     const points = pointsAvailable || 10;
@@ -129,8 +106,8 @@ export async function handleSuggestOptimalNodes(
     try {
       const skills = await luaClient.getSkills();
       const allGemNames: string[] = [];
-      if (skills && skills.socketGroups) {
-        for (const group of skills.socketGroups) {
+      if (skills && skills.groups) {
+        for (const group of skills.groups) {
           for (const gem of (group.gems || [])) {
             if (gem.name) allGemNames.push(gem.name.toLowerCase());
           }
@@ -277,15 +254,9 @@ export async function handleOptimizeTree(
     const luaClient = context.getLuaClient();
     if (!luaClient) throw new Error('Lua client not initialized');
 
-    // Load build from disk if it exists, otherwise use the currently loaded Lua build
+    // No name: use the open build. A name with no file is an error.
     if (buildName) {
-      const buildPath = sanitizeBuildName(buildName, context.pobDirectory);
-      try {
-        const buildXml = await fs.readFile(buildPath, 'utf-8');
-        await luaClient.loadBuildXml(buildXml, buildName, buildPath);
-      } catch {
-        // Build file not found — use whichever build is currently loaded in Lua bridge
-      }
+      await openNamedBuild(luaClient, context.pobDirectory, buildName, { replaceOpen: true });
     }
 
     const points = maxPoints || 10;

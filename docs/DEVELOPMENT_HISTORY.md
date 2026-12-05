@@ -264,6 +264,18 @@ Adopted with review fixes:
 - **`.xml` added in one place.** `buildFileName()` (in `utils/pathSanitizer.ts`) appends `.xml` unless the name already ends in it. `buildService.readBuild` and the two handlers that open build files directly use it, so every file-based tool accepts the bare name PoB shows. Before, only `lua_load_build`, `lua_save_build`, snapshots and notes did.
 - **`analyze_skill_links` / `suggest_support_gems` read the build open in PoB** when `build_name` is omitted (TCP-first). `liveSkillsAsBuild()` turns `get_skills` into the saved-build `Skills` shape the service reads: disabled groups and gems dropped, each group's active gem first (PoB keeps socket order, so a support can come first), and the default index is the main socket group. With `build_name` they read the file as before. Both outputs name their source.
 
+### Upstream sync batch 1: open-build safety, save_tree masteries, field names (2026-12-05)
+
+From the upstream triage in `docs/UPSTREAM_SYNC.md` (B2, B3, B4, B6). Upstream's fixes were the starting point; ours differ where TCP mode (the user's live PoB window) changes the risk.
+
+- **Unsaved-changes guard, in Lua.** Every tool that loads a build in TCP mode goes through `open_build_xml`, which switched PoB's open build with no "save changes?" prompt, silently discarding unsaved edits. `BuildOps.open_build_xml` now refuses with `UNSAVED_CHANGES: ...` when the open build has unsaved changes (`build_has_unsaved_changes()` mirrors `Build:OnFrame`'s flag OR, evaluated now). `force` skips it; only `restore_snapshot` uses it, and only when the open build is the one being restored. Upstream instead refused `compare_builds` whenever any other build was open, saved or not.
+- **Builds opened by the API no longer look unsaved.** PoB marks a build opened from XML text as modified (`Build:Init`, as for an import), and `open_build_xml` always passed XML, so every build Claude opened was flagged unsaved (and PoB asked to save on close). The TCP bridge now sends `fromFile` when the XML equals the file on disk (line ends normalised), and Lua lets PoB open the file itself, as its build list does.
+- **`get_build_info` returns `path` and `unsaved`.**
+- **`compare_builds`** loads via the safe path helper, falls back to the files' saved stats with the reason when PoB refuses, and reopens the user's build afterwards.
+- **One helper for "analyse the named build":** `utils/liveBuild.ts` `openNamedBuild()`. A name with no file is a `BuildNotFoundError`, never a silent analysis of whatever build is open (was: `suggest_optimal_nodes`, `optimize_tree`, `validate_build`). `analyze_build` and `validate_build` leave a different open build alone and then use the saved file only; before, they read that other build's live stats into the report.
+- **`save_tree` kept no masteries.** It wrote `<MasteryEffect>` elements PoB never reads (PoB reads only `masteryEffects="{node,effect},..."`) and reformatted the whole file. `utils/buildXml.ts` now edits the active `<Spec>` tag's text in place; all 35 local builds round-trip byte-for-byte. Without `mastery_effects`, choices for masteries no longer allocated are dropped.
+- **Field names** our Lua actually returns: `baseName` (not `base`), `className` / `ascendClassName` (not `class` / `ascendancy`), `skills.groups` (not `socketGroups`), in six handlers.
+
 ### Router: one handler map, every schema group validated (2026-12-04)
 
 Suggested by a community contributor (suite issue #3: "each tool is declared twice").

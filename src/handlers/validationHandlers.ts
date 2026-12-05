@@ -1,10 +1,8 @@
 import type { BuildService } from "../services/buildService.js";
 import type { ValidationService } from "../services/validationService.js";
 import type { AnyLuaClient } from "../pobLuaBridge.js";
-import fs from "fs/promises";
-import path from "path";
 import { wrapHandler } from "../utils/errorHandling.js";
-import { sanitizeBuildName } from "../utils/pathSanitizer.js";
+import { BuildNotFoundError, openNamedBuild } from "../utils/liveBuild.js";
 
 export interface ValidationHandlerContext {
   buildService: BuildService;
@@ -26,6 +24,7 @@ export async function handleValidateBuild(
 
   let buildData;
   let luaStats;
+  let luaNote = '';
   const buildName = args?.build_name;
 
   // Try to get Lua bridge stats (works for both file-loaded and in-memory builds)
@@ -33,33 +32,22 @@ export async function handleValidateBuild(
   if (getLuaClient) {
     const luaClient = getLuaClient();
     if (luaClient) {
-      try {
-        // If a build name is provided and file exists, load it only if:
-        // - no build is currently loaded, OR
-        // - the same build is already loaded (safe reload)
-        // Never replace a *different* in-memory build to avoid data loss.
-        if (buildName && context.pobDirectory) {
-          let shouldLoad = true;
-          try {
-            const info = await luaClient.getBuildInfo();
-            const loadedName: string = info?.name ?? '';
-            const requested = buildName.replace(/\.xml$/i, '');
-            const loaded    = loadedName.replace(/\.xml$/i, '');
-            if (loaded && loaded !== requested) {
-              shouldLoad = false; // different build in memory — skip
-            }
-          } catch { /* no build loaded — safe to load */ }
-
-          if (shouldLoad) {
-            try {
-              const buildPath = sanitizeBuildName(buildName, context.pobDirectory);
-              const buildXml = await fs.readFile(buildPath, 'utf-8');
-              await luaClient.loadBuildXml(buildXml, buildName, buildPath);
-            } catch {
-              // File doesn't exist — use already-loaded in-memory build
-            }
+      // A different open build is left alone (this tool can validate the saved file),
+      // and its stats are then not used: they belong to another build.
+      let useLua = true;
+      if (buildName && context.pobDirectory) {
+        try {
+          const opened = await openNamedBuild(luaClient, context.pobDirectory, buildName, { replaceOpen: false });
+          if (opened.status === 'other-open') {
+            useLua = false;
+            luaNote = `Note: PoB has a different build open ("${opened.openName}"), so this checks the saved file only. Open "${buildName}" in PoB for live stats.\n\n`;
           }
+        } catch (err) {
+          if (err instanceof BuildNotFoundError) throw err;
+          useLua = false;
         }
+      }
+      if (useLua) try {
         luaStats = await luaClient.getStats();
 
         // Get flask immunities from Lua bridge (more reliable than XML slot parsing)
@@ -145,7 +133,7 @@ export async function handleValidateBuild(
     content: [
       {
         type: "text" as const,
-        text: formattedOutput,
+        text: luaNote + formattedOutput,
       },
     ],
   };

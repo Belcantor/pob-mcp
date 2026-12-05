@@ -172,8 +172,7 @@ export async function handleOptimizeSkillLinks(
       // Load build if buildName provided
       if (buildName) {
         const fs2 = await import('fs/promises');
-        const path2 = await import('path');
-        const buildPath = path2.join(context.pobDirectory, buildName);
+        const buildPath = sanitizeBuildName(buildFileName(buildName), context.pobDirectory);
         const xml = await fs2.readFile(buildPath, 'utf-8');
         await luaClient.loadBuildXml(xml, buildName, buildPath);
       }

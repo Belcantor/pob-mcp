@@ -10,6 +10,7 @@ import fs from "fs/promises";
 import { atomicWriteFile } from "../utils/atomicWrite.js";
 import { wrapHandler } from "../utils/errorHandling.js";
 import { buildFileName, sanitizeBuildName } from "../utils/pathSanitizer.js";
+import { openNamedBuild } from "../utils/liveBuild.js";
 export type { HandlerContext } from "../utils/contextBuilder.js";
 
 export async function handleListBuilds(context: HandlerContext) {
@@ -37,6 +38,7 @@ export async function handleAnalyzeBuild(context: HandlerContext, buildName: str
   // Never replace a *different* in-memory build (data-loss risk).
   let luaStats: any = null;
   let luaSkipped = false;
+  let luaSkippedName = '';
   let luaActiveSpecIndex: number | null = null;
   let luaActiveItemSetId: string | null = null;
   const specContextLines: string[] = [];
@@ -45,32 +47,13 @@ export async function handleAnalyzeBuild(context: HandlerContext, buildName: str
     const luaClient = context.getLuaClient();
 
     if (luaClient) {
-      const basename = (n: string) => n.split(/[/\\]/).pop() ?? n;
-      let shouldLoad = true;
-      try {
-        const info = await luaClient.getBuildInfo();
-        const loadedName: string = info?.name ?? '';
-        // Strip .xml suffix for comparison since PoB may omit it
-        const requested = buildName.replace(/\.xml$/i, '');
-        const loaded    = loadedName.replace(/\.xml$/i, '');
-        if (loaded) {
-          const sameExact = loaded === requested;
-          const sameBase  = basename(loaded) === basename(requested);
-          if (!sameExact && !sameBase) {
-            // A different build is in memory — skip loading to avoid destroying unsaved work
-            shouldLoad = false;
-            luaSkipped = true;
-          } else {
-            // Same build already loaded — preserve current spec/item set selection
-            shouldLoad = false;
-          }
-        }
-      } catch { /* no build loaded yet — safe to load */ }
-
-      if (shouldLoad) {
-        const buildPath = sanitizeBuildName(buildFileName(buildName), context.pobDirectory);
-        const buildXml = await fs.readFile(buildPath, 'utf-8');
-        await luaClient.loadBuildXml(buildXml, buildName, buildPath);
+      // Never replace a different open build (this tool can work from the saved file),
+      // and don't read that build's stats or selections into this build's report.
+      const opened = await openNamedBuild(luaClient, context.pobDirectory, buildName, { replaceOpen: false });
+      if (opened.status === 'other-open') {
+        luaSkipped = true;
+        luaSkippedName = opened.openName;
+        throw new Error('different build open');  // skip the live reads below
       }
       try { luaStats = await luaClient.getStats(); } catch { /* best effort */ }
 
@@ -122,8 +105,8 @@ export async function handleAnalyzeBuild(context: HandlerContext, buildName: str
 
   if (luaSkipped) {
     summaryParts.push(
-      "\n⚠️  Note: A different build is loaded in the Lua bridge. Stats shown are from that build.\n" +
-      "    Use lua_load_build to load this build for accurate live stats."
+      `\n⚠️  Note: PoB has a different build open ("${luaSkippedName}"), so this report uses the saved file only.\n` +
+      "    Open this build in PoB (or lua_load_build) for live stats."
     );
   }
 
@@ -238,11 +221,11 @@ export async function handleCompareBuilds(context: HandlerContext, build1Name: s
   // We deliberately do NOT override spec/item set with heuristics — using the
   // saved state matches what the user sees in PoB and avoids reporting wrong stats
   // (e.g. resistances from a different gear set than the one the user expects).
-  const loadEndgame = async (luaClient: any, buildName: string) => {
-    const buildPath = path.join(context.pobDirectory, buildName);
+  const loadEndgame = async (luaClient: any, buildName: string, force: boolean) => {
+    const buildPath = sanitizeBuildName(buildFileName(buildName), context.pobDirectory);
     const buildXml = await fs.readFile(buildPath, 'utf-8');
     const displayName = buildName.replace(/\.xml$/i, '').split(/[/\\]/).pop() ?? buildName;
-    await luaClient.loadBuildXml(buildXml, displayName, buildPath);
+    await luaClient.loadBuildXml(buildXml, displayName, buildPath, { force });
 
     let selectedSpec: any = null;
     let selectedItemSet: any = null;
@@ -263,22 +246,58 @@ export async function handleCompareBuilds(context: HandlerContext, build1Name: s
     } catch { /* ignore */ }
 
     const stats = await luaClient.getStats();
-    return { stats, selectedSpec, selectedItemSet, displayName };
+    return { stats, selectedSpec, selectedItemSet, displayName, buildPath };
   };
 
-  // Try Lua-based live comparison
+  // Try Lua-based live comparison. Loading replaces the build open in PoB: the Lua
+  // side refuses the first load if that build has unsaved changes, and afterwards we
+  // reopen the user's build from its file.
   let luaOk = false;
   let r1: any = null;
   let r2: any = null;
+  let fallbackNote = '';
+  let reopenNote = '';
+  let luaClient: any = null;
   try {
     await context.ensureLuaClient();
-    const luaClient = context.getLuaClient();
-    if (luaClient) {
-      r1 = await loadEndgame(luaClient, build1Name);
-      r2 = await loadEndgame(luaClient, build2Name);
+    luaClient = context.getLuaClient();
+  } catch { /* Lua unavailable: compare the saved files */ }
+
+  if (luaClient) {
+    let original: { path: string; name: string } | null = null;
+    try {
+      const info = await luaClient.getBuildInfo();
+      if (info?.path) original = { path: String(info.path), name: String(info.name ?? info.path) };
+    } catch { /* no build open */ }
+
+    try {
+      r1 = await loadEndgame(luaClient, build1Name, false);
+      // Build 1 was opened by this call, so there is nothing of the user's to lose.
+      r2 = await loadEndgame(luaClient, build2Name, true);
       luaOk = true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      fallbackNote = msg.includes('UNSAVED_CHANGES')
+        ? `Live comparison skipped. ${msg.replace(/^.*UNSAVED_CHANGES:\s*/, '')}\nShowing the stats saved in the files instead.`
+        : `Live comparison failed (${msg}). Showing the stats saved in the files instead.`;
     }
-  } catch { /* fall through to XML */ }
+
+    if (r1) {
+      const last = r2 ?? r1;
+      if (original && path.resolve(original.path) !== path.resolve(last.buildPath)) {
+        try {
+          const xml = await fs.readFile(original.path, 'utf-8');
+          await luaClient.loadBuildXml(xml, original.name, original.path, { force: true });
+          reopenNote = `Reopened "${original.name}" in PoB.`;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          reopenNote = `Could not reopen "${original.name}" in PoB (${msg}); "${last.displayName}" is open instead.`;
+        }
+      } else if (!original) {
+        reopenNote = `"${last.displayName}" is now open in PoB.`;
+      }
+    }
+  }
 
   if (luaOk && r1 && r2) {
     const fmtNum = (n: any) =>
@@ -343,7 +362,7 @@ export async function handleCompareBuilds(context: HandlerContext, build1Name: s
     lines.push(row('Chaos Resist %', s1.ChaosResist, s2.ChaosResist));
     lines.push('');
 
-    lines.push(`Note: "${r2.displayName}" is now active in the Lua bridge.`);
+    if (reopenNote) lines.push(reopenNote);
 
     return { content: [{ type: 'text' as const, text: lines.join('\n') }] };
   }
@@ -355,6 +374,8 @@ export async function handleCompareBuilds(context: HandlerContext, build1Name: s
   const compLines: string[] = [
     '=== Build Comparison (XML / saved stats) ===',
     '',
+    ...(fallbackNote ? [fallbackNote, ''] : []),
+    ...(reopenNote ? [reopenNote, ''] : []),
     `Build 1: ${build1Name}`,
     `Build 2: ${build2Name}`,
     '',

@@ -4,6 +4,7 @@ import type { BuildExportService } from "../services/buildExportService.js";
 import type { AnyLuaClient } from "../pobLuaBridge.js";
 import type { ExportContext } from "../utils/contextBuilder.js";
 import { wrapHandler } from "../utils/errorHandling.js";
+import path from "path";
 
 export interface ExportHandlerContext {
   buildService: BuildService;
@@ -196,11 +197,25 @@ export async function handleRestoreSnapshot(
   // holding the PRE-restore build in memory, and every subsequent stat read would be
   // computed against state the user believes was rolled back. Push the restored XML into
   // the session so "restored" means restored everywhere.
+  //
+  // Only when the open build IS this build (then discarding its unsaved edits is the
+  // point of a restore, so force past the unsaved-changes guard). If PoB has a
+  // different build open, leave it alone.
   const { luaClient } = context;
+  let openPath: string | null = null;
   if (luaClient) {
+    try {
+      const info = await luaClient.getBuildInfo();
+      openPath = info?.path ? String(info.path) : null;
+    } catch { /* no build open */ }
+  }
+  const sameBuild = openPath != null && path.resolve(openPath) === path.resolve(result.buildPath);
+  if (luaClient && openPath != null && !sameBuild) {
+    message += `\n\nPoB has a different build open ("${path.basename(openPath)}"), so it was left as is. Open this build in PoB to see the restored version.`;
+  } else if (luaClient) {
     const name = args.build_name.replace(/\.xml$/i, '');
     try {
-      await luaClient.loadBuildXml(result.restoredXml, name, result.buildPath);
+      await luaClient.loadBuildXml(result.restoredXml, name, result.buildPath, { force: sameBuild });
       message += `\n\n🔄 Live PoB session reloaded — in-memory build now matches the snapshot.`;
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
@@ -249,10 +264,10 @@ export async function handleExportBuildSummary(context: ExportContext) {
   try { tree = await luaClient.getTree(); } catch { /* best effort */ }
 
   const classNames = ['Scion', 'Marauder', 'Ranger', 'Witch', 'Duelist', 'Templar', 'Shadow'];
-  const className = (tree?.classId != null ? classNames[tree.classId] : null) || info?.class || 'Unknown';
+  const className = (tree?.classId != null ? classNames[tree.classId] : null) || info?.className || 'Unknown';
   const buildName = info?.name || 'Unnamed Build';
   const level = info?.level || '?';
-  const ascendancy = info?.ascendancy || '';
+  const ascendancy = info?.ascendClassName || '';
 
   const { value: dps, label: dpsLabel } = resolveBuildDps(stats);
 
