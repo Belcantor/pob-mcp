@@ -183,3 +183,16 @@ describe('config handlers report minion builds on minion DPS', () => {
     expect(text).toContain('New Minion DPS: 15,000 (-25.0%)');
   });
 });
+
+// ── set_enemy_stats reports the real previous values ──────────────────────────
+
+describe('handleSetEnemyStats previous values', () => {
+  it('shows what PoB had before, not assumed defaults', async () => {
+    const client = makeLuaClient({ enemyLevel: 83, enemyFireResist: 50 }, { TotalDPS: 1000 });
+    const result = await handleSetEnemyStats(makeContext(client), { level: 86, fire_resist: 75, cold_resist: 30 });
+    const text = result.content[0].text;
+    expect(text).toContain('Enemy Level: 83 → 86');
+    expect(text).toContain('Fire Resist: 50% → 75%');
+    expect(text).toContain('Cold Resist: (PoB default) → 30%');
+  });
+});
