@@ -23,3 +23,20 @@ export function resolveBuildDps(stats: Record<string, any> | null | undefined): 
   if (minion > player) return { value: minion, label: 'Minion DPS' };
   return { value: player, label: 'DPS' };
 }
+
+/**
+ * Read one fixed DPS measure from a stats snapshot.
+ *
+ * Before/after comparisons must measure every row the same way: pick the label
+ * once with resolveBuildDps on the starting stats, then read that measure from
+ * each candidate's stats. Otherwise a candidate that tips the build from one
+ * measure to another would compare apples with oranges.
+ */
+export function buildDpsFor(stats: Record<string, any> | null | undefined, label: BuildDps['label']): number {
+  const s = stats ?? {};
+  switch (label) {
+    case 'Full DPS': return Number(s.FullDPS) || 0;
+    case 'Minion DPS': return Number(s.MinionCombinedDPS) || Number(s.MinionTotalDPS) || 0;
+    default: return Number(s.CombinedDPS) || Number(s.TotalDPS) || 0;
+  }
+}

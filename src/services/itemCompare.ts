@@ -31,6 +31,8 @@ export interface CompareRow {
   label: string;
   price?: string;
   priceChaos?: number;
+  /** DPS on the measure the comparison uses (opts.dpsLabel); falls back to fullDps when absent. */
+  dps?: number;
   fullDps: number;
   totalDps: number;
   ehp: number;
@@ -130,20 +132,25 @@ export function pct(base: number, value: number): number {
  * sees what "better" is measured against, and a row that adds PoB warnings is
  * called out — a DPS gain that breaks an attribute requirement is a loss.
  */
-export function formatCompareTable(rows: CompareRow[], opts: { slot: string; chaosPerDiv?: number } = { slot: '' }): string {
+export function formatCompareTable(
+  rows: CompareRow[],
+  opts: { slot: string; chaosPerDiv?: number; dpsLabel?: string } = { slot: '' }
+): string {
   if (rows.length === 0) return 'No candidates to compare.';
-  const sorted = [...rows].sort((a, b) => b.fullDps - a.fullDps || b.ehp - a.ehp);
+  const dpsOf = (r: CompareRow) => r.dps ?? r.fullDps;
+  const dpsHeader = opts.dpsLabel ?? 'FullDPS';
+  const sorted = [...rows].sort((a, b) => dpsOf(b) - dpsOf(a) || b.ehp - a.ehp);
   const lines = [
     `=== Item comparison — ${opts.slot || 'slot'} ===`,
     '',
-    '| # | item | price | FullDPS | vs base | EHP | vs base | warnings |',
+    `| # | item | price | ${dpsHeader} | vs base | EHP | vs base | warnings |`,
     '|---|---|---|---|---|---|---|---|',
   ];
   sorted.forEach((r, i) => {
     const name = r.baseline ? `${r.label} (equipped)` : r.label;
     const warn = r.warnings > 0 ? `**${r.warnings}**` : '—';
     lines.push(
-      `| ${i + 1} | ${name} | ${r.price ?? '—'} | ${formatDps(r.fullDps)} | ${r.baseline ? '—' : formatPct(r.dpsPct)} | ${formatDps(r.ehp)} | ${r.baseline ? '—' : formatPct(r.ehpPct)} | ${warn} |`
+      `| ${i + 1} | ${name} | ${r.price ?? '—'} | ${formatDps(dpsOf(r))} | ${r.baseline ? '—' : formatPct(r.dpsPct)} | ${formatDps(r.ehp)} | ${r.baseline ? '—' : formatPct(r.ehpPct)} | ${warn} |`
     );
   });
   const best = sorted.find((r) => !r.baseline);
@@ -151,7 +158,7 @@ export function formatCompareTable(rows: CompareRow[], opts: { slot: string; cha
     const base = rows.find((r) => r.baseline)!;
     lines.push('');
     lines.push(
-      `Best DPS: **${best.label}** at ${formatDps(best.fullDps)} (${formatPct(best.dpsPct)} vs equipped), EHP ${formatPct(best.ehpPct)}.`
+      `Best ${opts.dpsLabel ?? 'DPS'}: **${best.label}** at ${formatDps(dpsOf(best))} (${formatPct(best.dpsPct)} vs equipped), EHP ${formatPct(best.ehpPct)}.`
     );
     if (best.priceChaos && best.dpsPct > 0 && opts.chaosPerDiv) {
       const divCost = (best.priceChaos - (base.priceChaos ?? 0)) / opts.chaosPerDiv;

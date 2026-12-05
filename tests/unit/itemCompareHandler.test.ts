@@ -15,11 +15,14 @@ Ruby Ring
 +60 to maximum Life`;
 
 /** A fake PoB: the equipped item's id drives the stats, so restoring is observable. */
-function fakePob(startId: number, opts: { hasRestore?: boolean } = {}) {
+function fakePob(
+  startId: number,
+  opts: { hasRestore?: boolean; statsFor?: (id: number) => Record<string, number> } = {}
+) {
   let equipped = startId;
   let nextId = 100;
   const calls: string[] = [];
-  const statsFor = (id: number) => ({ FullDPS: 1000 + id, TotalEHP: 5000 + id, Life: 3000 + id });
+  const statsFor = opts.statsFor ?? ((id: number) => ({ FullDPS: 1000 + id, TotalEHP: 5000 + id, Life: 3000 + id }));
   const lua: any = {
     getItems: async () => [{ slot: 'Ring 1', id: equipped, raw: equipped ? 'ORIGINAL' : '' }],
     getStats: async () => statsFor(equipped),
@@ -66,5 +69,20 @@ describe('handleCompareItems restore', () => {
     const res = await handleCompareItems(context, { slot: 'Ring 1', items: [RING_A] });
     expect(calls).toEqual(['add Ring 1 -> 100', 'add Ring 1 -> 101']);
     expect(res.content[0].text).toContain('remain in the item list');
+  });
+});
+
+describe('handleCompareItems DPS measure', () => {
+  it('measures a minion build on minion DPS when Full DPS is 0', async () => {
+    // Belcantor: no group flagged for Full DPS, player deals nothing, minions do the work.
+    const minion: Record<number, number> = { 7: 23_049, 100: 20_727 };
+    const { context } = fakePob(7, {
+      statsFor: (id) => ({ FullDPS: 0, TotalDPS: 0, MinionCombinedDPS: minion[id] ?? 0, TotalEHP: 5000 }),
+    });
+    const text = (await handleCompareItems(context, { slot: 'Ring 1', items: [RING_A] })).content[0].text;
+    expect(text).toContain('| Minion DPS |');
+    expect(text).toContain('-10.1%');
+    expect(text).toContain('Best Minion DPS:');
+    expect(text).toContain('original item restored');
   });
 });
