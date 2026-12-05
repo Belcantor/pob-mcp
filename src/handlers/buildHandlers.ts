@@ -9,7 +9,7 @@ import path from "path";
 import fs from "fs/promises";
 import { atomicWriteFile } from "../utils/atomicWrite.js";
 import { wrapHandler } from "../utils/errorHandling.js";
-import { sanitizeBuildName } from "../utils/pathSanitizer.js";
+import { buildFileName, sanitizeBuildName } from "../utils/pathSanitizer.js";
 export type { HandlerContext } from "../utils/contextBuilder.js";
 
 export async function handleListBuilds(context: HandlerContext) {
@@ -68,7 +68,7 @@ export async function handleAnalyzeBuild(context: HandlerContext, buildName: str
       } catch { /* no build loaded yet — safe to load */ }
 
       if (shouldLoad) {
-        const buildPath = sanitizeBuildName(buildName, context.pobDirectory);
+        const buildPath = sanitizeBuildName(buildFileName(buildName), context.pobDirectory);
         const buildXml = await fs.readFile(buildPath, 'utf-8');
         await luaClient.loadBuildXml(buildXml, buildName, buildPath);
       }

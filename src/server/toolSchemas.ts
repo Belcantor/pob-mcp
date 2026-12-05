@@ -2033,14 +2033,14 @@ export function getSkillGemToolSchemas(): any[] {
         properties: {
           build_name: {
             type: "string",
-            description: "Build to analyze",
+            description: "Saved build to analyze. Omit it to read the build open in PoB (live, unsaved changes included); give a saved build's name (with or without .xml) to read that file instead.",
           },
           skill_index: {
             type: "number",
-            description: "Which skill to analyze (0 = main skill, default: 0)",
+            description: "Which socket group to analyze, counting enabled groups that have gems from 0. Default: the main skill for the live build, the first group for a saved file.",
           },
         },
-        required: ["build_name"],
+        required: [],
       },
     },
     {
@@ -2051,11 +2051,11 @@ export function getSkillGemToolSchemas(): any[] {
         properties: {
           build_name: {
             type: "string",
-            description: "Build to analyze",
+            description: "Saved build to analyze. Omit it to read the build open in PoB (live, unsaved changes included); give a saved build's name (with or without .xml) to read that file instead.",
           },
           skill_index: {
             type: "number",
-            description: "Which skill to optimize (0 = main skill, default: 0)",
+            description: "Which socket group to optimize, counting enabled groups that have gems from 0. Default: the main skill for the live build, the first group for a saved file.",
           },
           count: {
             type: "number",
@@ -2070,7 +2070,7 @@ export function getSkillGemToolSchemas(): any[] {
             description: "Budget tier: 'league_start', 'mid_league', or 'endgame' (default: 'endgame')",
           },
         },
-        required: ["build_name"],
+        required: [],
       },
     },
     {

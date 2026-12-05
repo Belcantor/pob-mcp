@@ -87,6 +87,14 @@ describe('BuildService', () => {
   </Build>
 </PathOfBuilding>`;
 
+    it('opens a bare build name (no .xml), as PoB lists it', async () => {
+      await fs.writeFile(path.join(tempDir, 'My Build.xml'), sampleBuild);
+
+      const build = await buildService.readBuild('My Build');
+
+      expect(build.Build?.className).toBe('Ranger');
+    });
+
     it('should read and parse build XML', async () => {
       await fs.writeFile(path.join(tempDir, 'test.xml'), sampleBuild);
 

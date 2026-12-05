@@ -1,6 +1,19 @@
 import { describe, it, expect } from '@jest/globals';
-import { sanitizeBuildName } from '../../src/utils/pathSanitizer';
+import { buildFileName, sanitizeBuildName } from '../../src/utils/pathSanitizer';
 import path from 'path';
+
+describe('buildFileName', () => {
+  it('adds .xml to a bare name', () => {
+    expect(buildFileName('My Build')).toBe('My Build.xml');
+  });
+  it('leaves a name that already ends in .xml alone, in any case', () => {
+    expect(buildFileName('My Build.xml')).toBe('My Build.xml');
+    expect(buildFileName('My Build.XML')).toBe('My Build.XML');
+  });
+  it('treats only a trailing .xml as the extension', () => {
+    expect(buildFileName('a.xml.bak')).toBe('a.xml.bak.xml');
+  });
+});
 
 describe('sanitizeBuildName', () => {
   const baseDir = '/home/user/.config/PathOfBuilding/Builds';

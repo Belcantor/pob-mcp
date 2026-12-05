@@ -11,7 +11,7 @@ import {
   formatSkillOptimization,
   type SkillGroup,
 } from "../skillLinkOptimizer.js";
-import { sanitizeBuildName } from "../utils/pathSanitizer.js";
+import { buildFileName, sanitizeBuildName } from "../utils/pathSanitizer.js";
 
 export interface AdvancedOptimizationContext {
   buildService: BuildService;
@@ -52,7 +52,7 @@ export async function handleAnalyzeItems(
           }
         } catch { /* no build loaded yet */ }
         if (needsLoad) {
-          const buildPath = sanitizeBuildName(buildName, context.pobDirectory);
+          const buildPath = sanitizeBuildName(buildFileName(buildName), context.pobDirectory);
           const xml = await fs.readFile(buildPath, 'utf-8');
           await luaClient.loadBuildXml(xml, buildName, buildPath);
         }

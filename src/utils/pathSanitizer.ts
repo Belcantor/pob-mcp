@@ -1,6 +1,15 @@
 import path from "path";
 
 /**
+ * The file name for a build: adds ".xml" unless the name already ends with it.
+ * PoB lists builds without the extension and lua_save_build adds it, so a bare
+ * name has to open the same file.
+ */
+export function buildFileName(name: string): string {
+  return /\.xml$/i.test(name) ? name : `${name}.xml`;
+}
+
+/**
  * Sanitize a build name to prevent path traversal attacks.
  * Returns the resolved absolute path within baseDir.
  * Throws on any path that would escape baseDir.

@@ -2,6 +2,7 @@ import type { BuildService } from "../services/buildService.js";
 import type { SkillGemService } from "../services/skillGemService.js";
 import type { AnyLuaClient } from "../pobLuaBridge.js";
 import { wrapHandler } from "../utils/errorHandling.js";
+import type { PoBBuild } from "../types.js";
 
 export interface SkillGemHandlerContext {
   buildService: BuildService;
@@ -12,6 +13,55 @@ export interface SkillGemHandlerContext {
 }
 
 /**
+ * The build open in PoB, shaped like a saved build's Skills section so the
+ * skill-gem service can read it. Disabled groups and gems are left out, and
+ * each group lists its active gems before its supports (the service treats the
+ * first gem as the skill). mainIndex is where the main socket group landed.
+ * Exported for tests.
+ */
+export function liveSkillsAsBuild(skills: any): { build: PoBBuild; mainIndex: number } {
+  const groups: any[] = Array.isArray(skills?.groups) ? skills.groups : [];
+  const kept: Array<{ index: number; slot: string; Gem: any[] }> = [];
+  for (const g of groups) {
+    if (g?.enabled === false) continue;
+    const gems = (Array.isArray(g?.gems) ? g.gems : []).filter((x: any) => x?.enabled !== false);
+    const ordered = [...gems.filter((x: any) => !x.is_support), ...gems.filter((x: any) => x.is_support)];
+    if (ordered.length === 0) continue;
+    kept.push({
+      index: g.index,
+      slot: typeof g.slot === "string" && g.slot ? g.slot : "Unknown",
+      Gem: ordered.map((x: any) => ({ nameSpec: x.name, level: x.level ?? 1, quality: x.quality ?? 0 })),
+    });
+  }
+  const main = kept.findIndex((s) => s.index === skills?.mainSocketGroup);
+  const Skill = kept.map(({ slot, Gem }) => ({ slot, Gem }));
+  return { build: { Skills: { SkillSet: { Skill } } } as unknown as PoBBuild, mainIndex: main >= 0 ? main : 0 };
+}
+
+/**
+ * Build data for the skill-gem tools: the saved file when build_name is given,
+ * otherwise the build open in PoB. With no skill_index, the live build starts
+ * at its main socket group; the file starts at its first group.
+ */
+async function loadSkillBuild(
+  context: SkillGemHandlerContext,
+  buildName: string | undefined,
+  skillIndex: number | undefined
+): Promise<{ build: PoBBuild; skillIndex: number; source: string }> {
+  if (buildName) {
+    return { build: await context.buildService.readBuild(buildName), skillIndex: skillIndex ?? 0, source: `saved file "${buildName}"` };
+  }
+  if (!context.ensureLuaClient || !context.getLuaClient) {
+    throw new Error("build_name is required: no live PoB connection is available");
+  }
+  await context.ensureLuaClient();
+  const lua = context.getLuaClient();
+  if (!lua) throw new Error("build_name is required: PoB is not connected");
+  const { build, mainIndex } = liveSkillsAsBuild(await lua.getSkills());
+  return { build, skillIndex: skillIndex ?? mainIndex, source: "build open in PoB" };
+}
+
+/**
  * Handle analyze_skill_links tool call
  */
 export async function handleAnalyzeSkillLinks(
@@ -19,20 +69,15 @@ export async function handleAnalyzeSkillLinks(
   args?: { build_name?: string; skill_index?: number }
 ) {
   return wrapHandler('analyze skill links', async () => {
-  const { buildService, skillGemService } = context;
-
-  if (!args?.build_name) {
-    throw new Error("build_name is required");
-  }
-
-  const buildData = await buildService.readBuild(args.build_name);
-  const skillIndex = args.skill_index || 0;
+  const { skillGemService } = context;
+  const { build: buildData, skillIndex, source } = await loadSkillBuild(context, args?.build_name, args?.skill_index);
 
   const analysis = skillGemService.analyzeSkillLinks(buildData, skillIndex);
 
   // Format output
   const outputLines: string[] = [
     `=== Skill Analysis: ${analysis.activeSkill.name} ===`,
+    `Source: ${source}`,
     '',
     `Active Skill: ${analysis.activeSkill.name} (Level ${analysis.activeSkill.level}/${analysis.activeSkill.quality})`,
     `Tags: ${analysis.activeSkill.tags.join(", ")}`,
@@ -106,19 +151,13 @@ export async function handleSuggestSupportGems(
   }
 ) {
   return wrapHandler('suggest support gems', async () => {
-  const { buildService, skillGemService } = context;
-
-  if (!args?.build_name) {
-    throw new Error("build_name is required");
-  }
-
-  const buildData = await buildService.readBuild(args.build_name);
-  const skillIndex = args.skill_index || 0;
+  const { skillGemService } = context;
+  const { build: buildData, skillIndex, source } = await loadSkillBuild(context, args?.build_name, args?.skill_index);
 
   const suggestions = skillGemService.suggestSupportGems(buildData, skillIndex, {
-    count: args.count,
-    includeExceptional: args.include_exceptional,
-    budget: args.budget,
+    count: args?.count,
+    includeExceptional: args?.include_exceptional,
+    budget: args?.budget,
   });
 
   // Get current analysis for context
@@ -127,6 +166,7 @@ export async function handleSuggestSupportGems(
   // Format output
   const outputLines: string[] = [
     `=== Support Gem Recommendations for ${analysis.activeSkill.name} ===`,
+    `Source: ${source}`,
     '',
   ];
 
@@ -167,7 +207,7 @@ export async function handleSuggestSupportGems(
   }
 
   // Add budget-specific recommendations
-  const budget = args.budget || "endgame";
+  const budget = args?.budget || "endgame";
   const bestBudget = suggestions.find((s) => s.cost.includes("Chaos"));
   const bestEndgame = suggestions.find((s) => s.dpsIncrease === Math.max(...suggestions.map((s) => s.dpsIncrease)));
 

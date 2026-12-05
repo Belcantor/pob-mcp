@@ -259,6 +259,11 @@ Adopted with review fixes:
 - **Full DPS flag warning.** PoB re-applies "include in Full DPS" only to groups whose gems still match, so a group changed in game comes back unflagged and FullDPS drops (reported as ~660k → ~150k). The import report now lists flagged groups with no flagged counterpart afterwards (matched on the active skill) and the FullDPS change. Tests: `tests/unit/lostFullDpsGroups.test.ts`.
 - **`lua_import_pobb` accepts poe.ninja PoB links** (`/poe1/pob/{id}`; its `/raw/` endpoint serves an export code, decoded locally). Same change in poe-data-mcp's `parse_pob`. Tests: `tests/unit/parsePobImportInput.test.ts`.
 
+### Bare build names everywhere; skill-gem tools read the live build (2026-12-04)
+
+- **`.xml` added in one place.** `buildFileName()` (in `utils/pathSanitizer.ts`) appends `.xml` unless the name already ends in it. `buildService.readBuild` and the two handlers that open build files directly use it, so every file-based tool accepts the bare name PoB shows. Before, only `lua_load_build`, `lua_save_build`, snapshots and notes did.
+- **`analyze_skill_links` / `suggest_support_gems` read the build open in PoB** when `build_name` is omitted (TCP-first). `liveSkillsAsBuild()` turns `get_skills` into the saved-build `Skills` shape the service reads: disabled groups and gems dropped, each group's active gem first (PoB keeps socket order, so a support can come first), and the default index is the main socket group. With `build_name` they read the file as before. Both outputs name their source.
+
 ### Lua parse check in CI-less environments
 
 The repo's Lua uses `goto continue` (LuaJIT / 5.2+), so `luaparse` must be told `{ luaVersion: "5.3" }` — the default 5.1 parser fails with `'=' expected near 'continue'` on untouched, working code. A quick syntax gate before restarting PoB:
