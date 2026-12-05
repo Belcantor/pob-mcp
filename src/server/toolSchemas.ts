@@ -1272,7 +1272,7 @@ export function getLuaToolSchemas(): any[] {
     },
     {
       name: "search_tree_nodes",
-      description: "Search passive tree for nodes matching specific criteria",
+      description: "Search the passive tree by node name or stat text, optionally filtered by node type. Reads PoB's current tree data and marks nodes the loaded build has allocated ([ALLOCATED]), including mastery selections. Preferred over poe-data-mcp's search_passive / get_passive_detail for what a node grants; use get_tree_node for one node by ID.",
       inputSchema: {
         type: "object",
         properties: {
@@ -2521,7 +2521,7 @@ export function getTradeToolSchemas(): any[] {
 
     {
       name: "search_trade_items",
-      description: "⚠️ GGG TOS (confirm once per session): hits pathofexile.com/api/trade — GGG's ToS section 7c restricts automated API access; account bans are possible. Warn user and get explicit confirmation the first time this is called in a session. Search the Path of Exile trade site for items with filters. Returns a clickable trade URL and total listing count — does NOT fetch listing details (ExileExchange pattern, per legal_considerations.md TOS section). Rate limits are per IP and a tripped limit blocks every request for a minute or more, so prefer generate_trade_url (zero API requests, identical link format) whenever a link is all that is needed; use search_trade_listings only when actual prices are required. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "⚠️ GGG TOS (confirm once per session): hits pathofexile.com/api/trade — GGG's ToS section 7c restricts automated API access; account bans are possible. Warn user and get explicit confirmation the first time this is called in a session. Prefer generate_trade_url (same link, built offline, no API call) when a link is enough; use this only when the listing count matters. Search the Path of Exile trade site for items with filters. Returns a clickable trade URL and total listing count — does NOT fetch listing details (ExileExchange pattern, per legal_considerations.md TOS section). Rate limits are per IP and a tripped limit blocks every request for a minute or more, so prefer generate_trade_url (zero API requests, identical link format) whenever a link is all that is needed; use search_trade_listings only when actual prices are required. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
       inputSchema: {
         type: "object",
         properties: {
@@ -2619,7 +2619,7 @@ export function getTradeToolSchemas(): any[] {
     },
     {
       name: "get_item_price",
-      description: "Quick price check for a specific item by name. Returns current market price and recent sales. REQUIRES: POE_TRADE_ENABLED environment variable set to true. IMPORTANT: Use the EXACT league name the user specifies.",
+      description: "Prefer poe-trade-mcp's ninja_lookup for a price by name, or its price_item for a specific item (matches gem level/quality and links). Quick price check for a specific item by name. Returns current market price and recent sales. REQUIRES: POE_TRADE_ENABLED environment variable set to true. IMPORTANT: Use the EXACT league name the user specifies.",
       inputSchema: {
         type: "object",
         properties: {
@@ -2646,7 +2646,7 @@ export function getTradeToolSchemas(): any[] {
     },
     {
       name: "get_leagues",
-      description: "Get list of currently active Path of Exile leagues. Use this to find the correct league name before searching trade or prices. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "Prefer get_active_leagues, which also checks the POE_LEAGUE setting and needs no trade API. Get list of currently active Path of Exile leagues. Use this to find the correct league name before searching trade or prices. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
       inputSchema: {
         type: "object",
         properties: {},
@@ -2680,7 +2680,7 @@ export function getTradeToolSchemas(): any[] {
     },
     {
       name: "compare_trade_items",
-      description: "Compare two trade items side by side with DPS/defense calculations. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "KNOWN BROKEN (2026-12-04): the handler reads item_ids, not the item1_name / item2_name this schema declares, so every call returns 'No item IDs provided'. Compare two trade items side by side with DPS/defense calculations. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
       inputSchema: {
         type: "object",
         properties: {

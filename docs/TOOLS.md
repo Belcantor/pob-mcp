@@ -220,12 +220,12 @@ Concrete-numbers complement to `suggest_crafting` (which produces poedb-derived 
 | `suggest_optimal_nodes` | AI-suggested passive node picks based on build goals |
 | `optimize_tree` | Remove inefficient nodes and reallocate to better options |
 | `analyze_items` | Evaluate gear and suggest improvements |
-| `analyze_skill_links` | Evaluate current supports and identify synergy issues |
-| `suggest_support_gems` | Ranked support gem recommendations for the build archetype |
+| `analyze_skill_links` | Evaluate current supports and identify synergy issues. **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
+| `suggest_support_gems` | Ranked support gem recommendations for the build archetype. **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
 | `optimize_skill_links` | Auto-generate best support gem combo for a skill |
-| `find_optimal_links` | Find best supports within a budget |
+| `find_optimal_links` | Find best supports within a budget. **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
 | `gem_upgrade_path` | Shopping list for gem levels, quality, and Exceptional upgrades |
-| `compare_gem_setups` | Compare multiple gem configurations |
+| `compare_gem_setups` | Compare multiple gem configurations (structure only). **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
 | `validate_gem_quality` | Check gems for missing quality and Exceptional upgrade opportunities |
 | `suggest_watchers_eye` | Recommend Watcher's Eye mods based on active auras |
 | `suggest_crafting` | Recommend crafting method for a gear slot |
@@ -244,9 +244,9 @@ Require `POE_TRADE_ENABLED=true`. **All search tools return a clickable trade UR
 |------|-------------|
 | `search_trade_items` | Search the PoE trade site with filters; returns trade URL + total count |
 | `find_weighted_trade_items` | Find upgrades using PoB's weighted-search engine (real DPS/EHP impact); returns trade URL + total count |
-| `compare_trade_items` | Compare two trade item searches; returns trade URLs |
+| `compare_trade_items` | Compare two trade item searches. **Known broken** (schema and handler disagree; see suite ISSUES.md). |
 | `get_item_price` | Price check: named/unique items via poe.ninja (no GGG call); rare items return a trade URL |
-| `get_leagues` | List active PoE leagues (raw trade-API passthrough) |
+| `get_leagues` | List active PoE leagues (raw trade-API passthrough). Prefer `get_active_leagues`. |
 | `get_active_leagues` | League status with parent-league mapping and stale-`POE_LEAGUE` warning; pairs with `playbooks/league-transition.md` |
 | `search_stats` | Look up trade stat/mod IDs by keyword |
 | `search_cluster_jewels` | Search for cluster jewels with specific enchants/notables |

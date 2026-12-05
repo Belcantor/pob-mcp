@@ -465,7 +465,7 @@ export async function handleGenerateTradeUrl(
         derivedFrom.push(`(${modLines.length - spec.stats.length} duplicate stat id(s) merged)`);
       }
 
-      derivedFrom.push('', `Matched against ${byText.size} trade stat texts (mapper ${mapper ? 'loaded' : 'MISSING'}).`);
+      derivedFrom.push('', `Matched against ${byText.size} trade stat texts (mapper ${mapper ? 'loaded' : 'MISSING: set POE_TRADE_ENABLED=true for the pob server, and check no other MCP config defines it without that'}).`);
     }
 
     const query = args.query ?? buildTradeQuery(spec);
