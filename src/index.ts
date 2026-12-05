@@ -37,7 +37,7 @@ import { ContextBuilder } from "./utils/contextBuilder.js";
 // Import server modules
 import { ToolGate } from "./server/toolGate.js";
 import { LuaClientManager } from "./server/luaClientManager.js";
-import { getToolSchemas, getLuaToolSchemas, getOptimizationToolSchemas, getConfigToolSchemas, getValidationToolSchemas, getExportToolSchemas, getSkillGemToolSchemas, getTradeToolSchemas, getTradeUrlToolSchemas, getPoeNinjaToolSchemas, getBuildGoalsToolSchemas } from "./server/toolSchemas.js";
+import { getAllToolSchemas } from "./server/toolSchemas.js";
 import { routeToolCall, type ToolRouterDependencies } from "./server/toolRouter.js";
 import { wrapWithTruncation } from "./server/responseUtils.js";
 
@@ -272,38 +272,13 @@ class PoBMCPServer {
 
     // List available tools
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
-      // Get base tools
-      const tools: any[] = getToolSchemas();
-
-      // Add Lua tools if enabled
-      if (this.luaClientManager.isEnabled()) {
-        tools.push(...getLuaToolSchemas());
-        tools.push(...getConfigToolSchemas()); // Phase 9: Config tools (require Lua)
-        tools.push(...getBuildGoalsToolSchemas()); // Build diagnostics (require Lua)
-      }
-
-      // Add optimization tools
-      tools.push(...getOptimizationToolSchemas());
-
-      // Add validation tools
-      tools.push(...getValidationToolSchemas());
-
-      // Add export and persistence tools
-      tools.push(...getExportToolSchemas());
-
-      // Add skill gem analysis tools
-      tools.push(...getSkillGemToolSchemas());
-
-      // Add Trade API tools if enabled
-      if (this.tradeClient) {
-        tools.push(...getTradeToolSchemas());
-      }
-
-      // Offline trade-URL generation (no API, always available)
-      tools.push(...getTradeUrlToolSchemas());
-
-      // Add poe.ninja API tools (always available)
-      tools.push(...getPoeNinjaToolSchemas());
+      // Lua-backed tools (incl. config and build diagnostics) need the Lua bridge;
+      // trade API tools need POE_TRADE_ENABLED. Offline trade URLs and poe.ninja
+      // tools are always listed.
+      const tools = getAllToolSchemas({
+        luaEnabled: this.luaClientManager.isEnabled(),
+        tradeEnabled: !!this.tradeClient,
+      });
 
       return { tools };
     });
@@ -332,7 +307,7 @@ class PoBMCPServer {
         const truncatedTools = ['analyze_build', 'analyze_defenses', 'suggest_optimal_nodes',
                                 'optimize_tree', 'analyze_items', 'optimize_skill_links',
                                 'create_budget_build', 'search_trade_items', 'find_item_upgrades',
-                                'find_resistance_gear', 'compare_trade_items', 'search_cluster_jewels',
+                                'compare_trade_items', 'search_cluster_jewels',
                                 'generate_shopping_list',
                                 // Additional tools that can produce large responses:
                                 'validate_build', 'get_passive_upgrades', 'analyze_skill_links',

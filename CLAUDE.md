@@ -103,8 +103,8 @@ src/
   pobLuaBridge.ts           — PoBLuaApiClient (stdio) + PoBLuaTcpClient (TCP)
   server/
     luaClientManager.ts     — manages client lifecycle; detects TCP vs stdio mode
-    toolSchemas.ts          — MCP tool definitions (descriptions Claude reads)
-    toolRouter.ts           — dispatches tool calls to handlers
+    toolSchemas.ts          — MCP tool definitions (descriptions Claude reads); getAllToolSchemas()
+    toolRouter.ts           — TOOL_HANDLERS: one handler per tool; checks required args first
   handlers/                 — one file per feature area
   services/                 — build loading, trade API, poe.ninja, etc.
 
@@ -122,6 +122,12 @@ Install scripts (in this repo):
   InstallTcpApi.ps1         — copy API Lua files + patch Main.lua
   UninstallTcpApi.ps1       — restore Main.lua and remove API files
 ```
+
+## Adding a tool
+
+1. Add its definition to the right group in `src/server/toolSchemas.ts` (a new group goes into `getAllToolSchemas()`, which feeds both the tool listing and the argument check).
+2. Add a handler under the same name in `TOOL_HANDLERS` (`src/server/toolRouter.ts`): `(args, deps, ctx) => ...`, where `ctx` builds the shared handler contexts on first use. Don't re-check required arguments; `routeToolCall` does that from the schema, and only list an argument as required if the handler has no default for it.
+3. `tests/unit/toolRegistry.test.ts` fails if a definition has no handler or a handler has no definition.
 
 ## User notifications — what to ask after key operations
 

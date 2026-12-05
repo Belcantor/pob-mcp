@@ -2027,7 +2027,7 @@ export function getSkillGemToolSchemas(): any[] {
   return [
     {
       name: "analyze_skill_links",
-      description: "Analyze skill gem setup and evaluate support gem choices. Detects build archetype, rates each support gem, and identifies issues with current setup.",
+      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Analyze skill gem setup and evaluate support gem choices. Detects build archetype, rates each support gem, and identifies issues with current setup.",
       inputSchema: {
         type: "object",
         properties: {
@@ -2045,7 +2045,7 @@ export function getSkillGemToolSchemas(): any[] {
     },
     {
       name: "suggest_support_gems",
-      description: "Get intelligent support gem recommendations based on build archetype. Provides ranked suggestions with DPS estimates, cost, and reasoning.",
+      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Get support gem recommendations based on build archetype. Provides ranked suggestions with DPS estimates, cost, and reasoning.",
       inputSchema: {
         type: "object",
         properties: {
@@ -2075,7 +2075,7 @@ export function getSkillGemToolSchemas(): any[] {
     },
     {
       name: "compare_gem_setups",
-      description: "Compare multiple gem configurations side-by-side to evaluate different options. NOTE: Full DPS comparison requires Lua bridge integration (future enhancement).",
+      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Compare multiple gem configurations side-by-side (structure only, no DPS).",
       inputSchema: {
         type: "object",
         properties: {
@@ -2108,7 +2108,7 @@ export function getSkillGemToolSchemas(): any[] {
     },
     {
       name: "validate_gem_quality",
-      description: "Check all gems for quality and level improvements. Identifies missing quality, Exceptional upgrade opportunities, and corruption targets.",
+      description: "Check all gems for quality and level improvements. Identifies missing quality, Exceptional upgrade opportunities, and corruption targets. The quality and level checks cover every gem; Exceptional suggestions only cover the few supports in a hand-written table.",
       inputSchema: {
         type: "object",
         properties: {
@@ -2126,7 +2126,7 @@ export function getSkillGemToolSchemas(): any[] {
     },
     {
       name: "find_optimal_links",
-      description: "Auto-generate the best support gem combination for a skill based on budget and optimization goal. Provides step-by-step upgrade path.",
+      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Auto-generate a support gem combination for a skill based on budget and optimization goal. Provides step-by-step upgrade path.",
       inputSchema: {
         type: "object",
         properties: {
@@ -2403,7 +2403,7 @@ export function getTradeUrlToolSchemas(): any[] {
             description: "Only online sellers (default true)",
           },
         },
-        required: ["league"],
+        required: [],
       },
     },
     {
@@ -2451,7 +2451,7 @@ export function getTradeUrlToolSchemas(): any[] {
           include_mods: { type: "boolean", description: "Include the item's own mods as stat filters (default true)" },
           min_roll_pct: { type: "number", description: "Optional min as a fraction of the item's own roll; omitted = presence-only filters" },
         },
-        required: ["league"],
+        required: [],
       },
     },
     {
@@ -2509,7 +2509,7 @@ export function getTradeToolSchemas(): any[] {
           max_price: { type: "number", description: "Maximum price in chaos" },
           limit: { type: "number", description: "Listings to fetch (default 5, max 10)" },
         },
-        required: ["league"],
+        required: [],
       },
     },
     {
@@ -2588,7 +2588,7 @@ export function getTradeToolSchemas(): any[] {
             description: "Maximum results (default: 5, max: 10)",
           },
         },
-        required: ["league"],
+        required: [],
       },
     },
     {
@@ -2614,7 +2614,7 @@ export function getTradeToolSchemas(): any[] {
             description: "Maximum results to fetch full details for (default: 5, max: 10). Total search match count is always returned.",
           },
         },
-        required: ["league", "slot"],
+        required: ["slot"],
       },
     },
     {
@@ -2764,7 +2764,7 @@ export function getTradeToolSchemas(): any[] {
             enum: ["budget", "medium", "endgame"],
           },
         },
-        required: ["build_name", "league"],
+        required: ["build_name"],
       },
     },
   ];
@@ -2915,7 +2915,7 @@ export function getPoeNinjaToolSchemas(): any[] {
             description: "EXACT league name as specified by user (e.g., 'Standard', 'Settlers', 'Keepers', 'Hardcore'). Do not substitute or change this value.",
           },
         },
-        required: ["league"],
+        required: [],
       },
     },
     {
@@ -2933,7 +2933,7 @@ export function getPoeNinjaToolSchemas(): any[] {
             description: "Minimum profit percentage to show (default: 1.0). Lower values find more opportunities but with smaller profits.",
           },
         },
-        required: ["league"],
+        required: [],
       },
     },
     {
@@ -2958,8 +2958,30 @@ export function getPoeNinjaToolSchemas(): any[] {
             description: "Amount of first currency to start with (default: 1)",
           },
         },
-        required: ["league", "currency_chain"],
+        required: ["currency_chain"],
       },
     },
+  ];
+}
+
+/**
+ * Every tool the server can list, in listing order. `luaEnabled` and
+ * `tradeEnabled` mirror the server's runtime switches (both default to true,
+ * i.e. the full set). The tool listing, the router's argument check and the
+ * registry test all read from here, so a new schema group is added once.
+ */
+export function getAllToolSchemas(opts: { luaEnabled?: boolean; tradeEnabled?: boolean } = {}): ToolSchema[] {
+  const lua = opts.luaEnabled ?? true;
+  const trade = opts.tradeEnabled ?? true;
+  return [
+    ...getToolSchemas(),
+    ...(lua ? [...getLuaToolSchemas(), ...getConfigToolSchemas(), ...getBuildGoalsToolSchemas()] : []),
+    ...getOptimizationToolSchemas(),
+    ...getValidationToolSchemas(),
+    ...getExportToolSchemas(),
+    ...getSkillGemToolSchemas(),
+    ...(trade ? getTradeToolSchemas() : []),
+    ...getTradeUrlToolSchemas(),
+    ...getPoeNinjaToolSchemas(),
   ];
 }

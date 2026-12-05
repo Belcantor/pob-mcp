@@ -193,7 +193,6 @@ Returns critical issues, warnings, and info with 0–10 health score. Uses Lua e
 | `get_leagues` | List available leagues |
 | `search_stats` | Look up Trade API stat IDs |
 | `find_item_upgrades` | Best upgrade candidates for your build |
-| `find_resistance_gear` | Affordable gear to cap specific resistances |
 | `compare_trade_items` | Compare multiple trade listings |
 | `search_cluster_jewels` | Search cluster jewels by notable |
 | `analyze_build_cluster_jewels` | Evaluate cluster jewel setups for a build |

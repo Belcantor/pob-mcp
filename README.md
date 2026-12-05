@@ -473,7 +473,6 @@ Rates are updated every 5 minutes from poe.ninja. Pass the **exact** league name
 | `get_leagues` | List available leagues |
 | `search_stats` | Look up Trade API stat IDs |
 | `find_item_upgrades` | Identify best upgrade candidates for your build |
-| `find_resistance_gear` | Find affordable gear to cap specific resistances |
 | `compare_trade_items` | Compare multiple trade listings side by side |
 | `search_cluster_jewels` | Search for cluster jewels by notable |
 | `analyze_build_cluster_jewels` | Evaluate cluster jewel setups for a build |

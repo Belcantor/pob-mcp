@@ -184,12 +184,11 @@ Notes
    - `lua_stop`: calls `client.stop()`.
    - All other `lua_*` tools: auto‑start if not started.
 
-3. Implement tools (src/index.ts)
-   - Register new tools in `ListToolsRequestSchema` handler when `POB_LUA_ENABLED`.
-   - Add a `CallToolRequestSchema` handler branch that:
-     - Validates input
-     - Calls bridge methods
-     - Formats text responses consistently with existing tools
+3. Implement tools
+   - Historical: this step originally registered tools in `src/index.ts`. Today a
+     tool is a definition in `src/server/toolSchemas.ts` plus a handler in
+     `TOOL_HANDLERS` (`src/server/toolRouter.ts`); see "Adding a tool" in
+     `pob-mcp/CLAUDE.md`.
      - Wraps errors with actionable messages, not stack traces
 
 4. Add configuration

@@ -1223,60 +1223,6 @@ export async function handleFindItemUpgrades(
   });
 }
 
-export async function handleFindResistanceGear(
-  context: TradeContext,
-  args: any
-): Promise<{ content: Array<{ type: string; text: string }> }> {
-  return wrapHandler('find resistance gear', async () => {
-    const {
-      league,
-      fire_resist_needed = 0,
-      cold_resist_needed = 0,
-      lightning_resist_needed = 0,
-      chaos_resist_needed = 0,
-      max_price_per_item = 50,
-      total_budget = 200,
-      currency = 'chaos',
-      slots,
-      limit = 8,
-    } = args;
-
-    if (!context.recommendationEngine) {
-      return {
-        content: [{ type: 'text', text: 'Recommendation engine not available.' }],
-      };
-    }
-
-    const resistanceGaps: ResistanceRequirements = {
-      fire: fire_resist_needed,
-      cold: cold_resist_needed,
-      lightning: lightning_resist_needed,
-      chaos: chaos_resist_needed,
-    };
-
-    const budget: BudgetConstraints = {
-      maxPricePerItem: max_price_per_item,
-      totalBudget: total_budget,
-      currency,
-    };
-
-    const recommendations = await context.recommendationEngine.findResistanceGear(
-      resistanceGaps,
-      budget,
-      league,
-      slots
-    );
-
-    if (recommendations.length === 0) {
-      return {
-        content: [{ type: 'text', text: `No resistance gear found in ${league} that matches your requirements within budget.` }],
-      };
-    }
-
-    const output = formatResistanceRecommendations(recommendations.slice(0, limit), resistanceGaps, league, true);
-    return { content: [{ type: 'text', text: output }] };
-  });
-}
 
 function formatItemRecommendations(
   recommendations: ItemRecommendation[],

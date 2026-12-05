@@ -343,60 +343,6 @@ function extractNotables(item: any): string[] {
   return notables;
 }
 
-/**
- * Analyze cluster jewels equipped in a build
- */
-export async function handleAnalyzeClusterJewels(
-  context: { buildService: any },
-  args: {
-    build_name: string;
-  }
-): Promise<{
-  content: Array<{
-    type: string;
-    text: string;
-  }>;
-}> {
-  return wrapHandler('analyze cluster jewels', async () => {
-    const { build_name } = args;
-
-    // Read the build
-    const build = await context.buildService.readBuild(build_name);
-
-    // Find cluster jewels in the build
-    const clusterJewels = findClusterJewelsInBuild(build);
-
-    if (clusterJewels.length === 0) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `No cluster jewels found in build "${build_name}".`,
-          },
-        ],
-      };
-    }
-
-    // Format the analysis
-    let output = `=== Cluster Jewel Analysis: ${build_name} ===\n\n`;
-    output += `Found ${clusterJewels.length} cluster jewel${clusterJewels.length > 1 ? 's' : ''}:\n\n`;
-
-    for (let i = 0; i < clusterJewels.length; i++) {
-      const jewel = clusterJewels[i];
-      output += formatClusterJewelAnalysis(jewel, i + 1);
-      output += '\n';
-    }
-
-    return {
-      content: [
-        {
-          type: 'text',
-          text: output,
-        },
-      ],
-    };
-  });
-}
 
 /**
  * Find cluster jewels in a PoB build

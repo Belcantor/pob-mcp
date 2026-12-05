@@ -264,6 +264,17 @@ Adopted with review fixes:
 - **`.xml` added in one place.** `buildFileName()` (in `utils/pathSanitizer.ts`) appends `.xml` unless the name already ends in it. `buildService.readBuild` and the two handlers that open build files directly use it, so every file-based tool accepts the bare name PoB shows. Before, only `lua_load_build`, `lua_save_build`, snapshots and notes did.
 - **`analyze_skill_links` / `suggest_support_gems` read the build open in PoB** when `build_name` is omitted (TCP-first). `liveSkillsAsBuild()` turns `get_skills` into the saved-build `Skills` shape the service reads: disabled groups and gems dropped, each group's active gem first (PoB keeps socket order, so a support can come first), and the default index is the main socket group. With `build_name` they read the file as before. Both outputs name their source.
 
+### Router: one handler map, every schema group validated (2026-12-04)
+
+Suggested by a community contributor (suite issue #3: "each tool is declared twice").
+
+- **`switch` → `TOOL_HANDLERS`.** The 162-case switch in `toolRouter.ts` became a map of `(args, deps, ctx) => ...` handlers, converted mechanically (case bodies unchanged apart from dropping 65 redundant `if (!args)` checks; `args` is now always an object). The eight shared handler contexts are built on first use instead of all eight on every call.
+- **Required-argument check covered 3 of 11 schema groups.** It read only the general, Lua and optimization groups, so config, export, skill-gem, trade, build-goals and poe.ninja tools ran with a missing required argument (the "succeeds while doing nothing" failure the check exists to stop). New `getAllToolSchemas()` feeds both the listing (with the Lua/trade switches) and the check.
+- **`league` no longer required** on nine trade/poe.ninja tools whose handlers default it from `POE_LEAGUE`; the wider check would otherwise have rejected calls that used to work.
+- **Two hidden tools removed.** `find_resistance_gear` and `analyze_cluster_jewels` were still routed although upstream had removed their definitions in March 2026 (replaced by the shopping-spec `find_item_upgrades` and by `analyze_build_cluster_jewels`), so no client could see them. Routes, handlers and the README / quick-reference rows are gone.
+- **Deprecated:** `analyze_skill_links`, `suggest_support_gems`, `compare_gem_setups`, `find_optimal_links` — they rate gems from upstream's small hand-written table, not PoB's calculations. Their descriptions now say so and point to the swap-and-measure loop and `compare_gem_quality`.
+- **`tests/unit/toolRegistry.test.ts`:** every definition has a handler and vice versa, names are unique, every required argument is a declared property, and the check covers the late groups.
+
 ### Lua parse check in CI-less environments
 
 The repo's Lua uses `goto continue` (LuaJIT / 5.2+), so `luaparse` must be told `{ luaVersion: "5.3" }` — the default 5.1 parser fails with `'=' expected near 'continue'` on untouched, working code. A quick syntax gate before restarting PoB:
