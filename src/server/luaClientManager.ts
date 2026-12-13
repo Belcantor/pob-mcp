@@ -27,38 +27,44 @@ async function diagnoseTcpFailure(port: number): Promise<string> {
   // a stalled tasklist would hang the *diagnosis* of a failed connection — turning a
   // clear "PoB isn't running" message into an indefinite stall, exactly when the user
   // is already in a broken state. Treat missing stdout as "not running".
+  // POB_GAME=poe2 points the diagnosis at the separate PoE2 PoB install.
+  const poe2 = process.env.POB_GAME === 'poe2';
+  const pobExe = poe2 ? 'Path of Building-PoE2.exe' : 'Path of Building.exe';
+  const pobDirName = poe2 ? 'Path of Building Community (PoE2)' : 'Path of Building Community';
+  const launcher = poe2 ? 'LaunchPoE2PoBWithAPI.bat' : 'LaunchPoBWithAPI.bat';
+
   const pobRunning = await new Promise<boolean>(resolve => {
     exec(
-      'tasklist /FI "IMAGENAME eq PathOfBuilding.exe" /NH',
+      `tasklist /FI "IMAGENAME eq ${pobExe}" /NH`,
       { windowsHide: true, timeout: 5000 },
       (_err, stdout) => {
-        resolve((stdout ?? '').toLowerCase().includes('pathofbuilding.exe'));
+        resolve((stdout ?? '').toLowerCase().includes(pobExe.toLowerCase()));
       },
     );
   });
 
   const appdata = process.env.APPDATA ?? '';
   const sentinelExists = appdata
-    ? existsSync(join(appdata, 'Path of Building Community', 'pob-api.run'))
+    ? existsSync(join(appdata, pobDirName, 'pob-api.run'))
     : false;
 
   if (!pobRunning) {
     return (
       'Diagnosis: Path of Building does not appear to be running.\n' +
-      '  → Launch it via LaunchPoBWithAPI.bat, not the normal PoB shortcut.\n\n'
+      `  → Launch it via ${launcher}, not the normal PoB shortcut.\n\n`
     );
   }
   if (!sentinelExists) {
     return (
       'Diagnosis: PoB is running but the TCP API keepalive is not active (sentinel file missing).\n' +
-      '  → PoB was likely started without LaunchPoBWithAPI.bat.\n' +
-      '  → Close PoB and relaunch it via LaunchPoBWithAPI.bat.\n\n'
+      `  → PoB was likely started without ${launcher}.\n` +
+      `  → Close PoB and relaunch it via ${launcher}.\n\n`
     );
   }
   return (
     `Diagnosis: PoB is running with the keepalive active but is not responding on port ${port}.\n` +
     '  → Try bringing the PoB window to the foreground briefly, then retry.\n' +
-    '  → If the problem persists, close PoB and relaunch via LaunchPoBWithAPI.bat.\n\n'
+    `  → If the problem persists, close PoB and relaunch via ${launcher}.\n\n`
   );
 }
 

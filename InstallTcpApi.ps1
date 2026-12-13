@@ -10,14 +10,26 @@
 # Safe to re-run after PoB updates - re-applies only what changed.
 # LaunchPoBWithAPI.bat calls this automatically on every launch so you
 # never have to think about it after an update.
+#
+# PoE2: .\InstallTcpApi.ps1 -Game poe2   targets the separate
+# "Path of Building Community (PoE2)" install (LaunchPoE2PoBWithAPI.bat does this).
+
+param(
+    [ValidateSet('poe1', 'poe2')]
+    [string]$Game = 'poe1'
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 # -- Locate PoB Community installation ----------------------------------------
-$pobDir = "$env:APPDATA\Path of Building Community"
+$pobDir = if ($Game -eq 'poe2') {
+    "$env:APPDATA\Path of Building Community (PoE2)"
+} else {
+    "$env:APPDATA\Path of Building Community"
+}
 if (-not (Test-Path $pobDir)) {
-    Write-Error "Path of Building Community not found at: $pobDir"
+    Write-Error "Path of Building ($Game) not found at: $pobDir"
     exit 1
 }
 Write-Host "PoB installation: $pobDir" -ForegroundColor Cyan
