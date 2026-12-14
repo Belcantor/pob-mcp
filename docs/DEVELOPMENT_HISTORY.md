@@ -264,6 +264,10 @@ Adopted with review fixes:
 - **`.xml` added in one place.** `buildFileName()` (in `utils/pathSanitizer.ts`) appends `.xml` unless the name already ends in it. `buildService.readBuild` and the two handlers that open build files directly use it, so every file-based tool accepts the bare name PoB shows. Before, only `lua_load_build`, `lua_save_build`, snapshots and notes did.
 - **`analyze_skill_links` / `suggest_support_gems` read the build open in PoB** when `build_name` is omitted (TCP-first). `liveSkillsAsBuild()` turns `get_skills` into the saved-build `Skills` shape the service reads: disabled groups and gems dropped, each group's active gem first (PoB keeps socket order, so a support can come first), and the default index is the main socket group. With `build_name` they read the file as before. Both outputs name their source.
 
+### Heuristic support-gem tools removed (2026-12-12)
+
+`analyze_skill_links`, `suggest_support_gems`, `compare_gem_setups` and `find_optimal_links` are gone (deprecated 2026-12-04, below). They rated gems from upstream's hand-written table, not PoB's calculations, so most skills fell back to a "Generic" archetype. Schemas, routes, handlers, the archetype templates and rating code in `skillGemService.ts`, and `tests/unit/skillGemLive.test.ts` are removed; `toolRegistry.test.ts` now exercises the late-group required-argument check through `validate_gem_quality`. `validate_gem_quality` and `gem_upgrade_path` stay. To compare supports, swap them (`add_gem` / `remove_gem` / `toggle_gem`) and read `lua_get_stats`; for quality, `compare_gem_quality`.
+
 ### Upstream sync batch 5: offline item parser, tree drawing (2026-12-07)
 
 From `docs/UPSTREAM_SYNC.md` (F5, F6).

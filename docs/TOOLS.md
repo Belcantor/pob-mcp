@@ -220,12 +220,8 @@ Concrete-numbers complement to `suggest_crafting` (which produces poedb-derived 
 | `suggest_optimal_nodes` | AI-suggested passive node picks based on build goals |
 | `optimize_tree` | Remove inefficient nodes and reallocate to better options |
 | `analyze_items` | Evaluate gear and suggest improvements |
-| `analyze_skill_links` | Evaluate current supports and identify synergy issues. **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
-| `suggest_support_gems` | Ranked support gem recommendations for the build archetype. **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
 | `optimize_skill_links` | Auto-generate best support gem combo for a skill |
-| `find_optimal_links` | Find best supports within a budget. **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
 | `gem_upgrade_path` | Shopping list for gem levels, quality, and Exceptional upgrades |
-| `compare_gem_setups` | Compare multiple gem configurations (structure only). **Deprecated:** heuristic table, not PoB's calculations; swap gems and read `lua_get_stats` instead. |
 | `validate_gem_quality` | Check gems for missing quality and Exceptional upgrade opportunities |
 | `suggest_watchers_eye` | Recommend Watcher's Eye mods based on active auras |
 | `suggest_crafting` | Recommend crafting method for a gear slot |

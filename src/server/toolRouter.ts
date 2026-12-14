@@ -34,7 +34,7 @@ import { handleGetConfig, handleSetConfig, handleSetPobView, handleSetEnemyStats
 import { PoBLuaTcpClient } from "../pobLuaBridge.js";
 import { handleValidateBuild } from "../handlers/validationHandlers.js";
 import { handleExportBuild, handleSaveTree, handleSnapshotBuild, handleListSnapshots, handleRestoreSnapshot, handleExportBuildSummary } from "../handlers/exportHandlers.js";
-import { handleAnalyzeSkillLinks, handleSuggestSupportGems, handleCompareGemSetups, handleValidateGemQuality, handleFindOptimalLinks, handleGemUpgradePath } from "../handlers/skillGemHandlers.js";
+import { handleValidateGemQuality, handleGemUpgradePath } from "../handlers/skillGemHandlers.js";
 import { handleSearchTradeItems, handleGetItemPrice, handleGetLeagues, handleSearchStats, handleFindItemUpgrades, handleCompareTradeItems, handleFindWeightedTradeItems, handleGenerateTradeUrl, handleGenerateTradeUrls, handleDecodeTradeUrl, handleSearchTradeListings, handleTradeRateLimit, handleGenerateWeightedTradeQuery } from "../handlers/tradeHandlers.js";
 import { handleLuaSimulate, handleBatchModify } from "../handlers/simulateHandlers.js";
 import { handleGetCurrencyRates, handleFindArbitrage, handleCalculateTradingProfit } from "../handlers/poeNinjaHandlers.js";
@@ -1054,35 +1054,9 @@ export const TOOL_HANDLERS: Record<string, ToolHandler> = {
     return await handleExportBuildSummary(deps.contextBuilder.buildExportContext());
   },
   // Skill Gem Analysis Tools (Phase 11)
-  analyze_skill_links: async (args, deps, ctx) => {
-    const { skillGemContext } = ctx;
-    return await handleAnalyzeSkillLinks(skillGemContext, args);
-  },
-  suggest_support_gems: async (args, deps, ctx) => {
-    const { skillGemContext } = ctx;
-    return await handleSuggestSupportGems(skillGemContext, args);
-  },
-  compare_gem_setups: async (args, deps, ctx) => {
-    const { skillGemContext } = ctx;
-    return await handleCompareGemSetups(skillGemContext, {
-      build_name: args.build_name as string,
-      skill_index: args.skill_index as number | undefined,
-      setups: args.setups as Array<{ name: string; gems: string[] }>,
-    });
-  },
   validate_gem_quality: async (args, deps, ctx) => {
     const { skillGemContext } = ctx;
     return await handleValidateGemQuality(skillGemContext, args);
-  },
-  find_optimal_links: async (args, deps, ctx) => {
-    const { skillGemContext } = ctx;
-    return await handleFindOptimalLinks(skillGemContext, {
-      build_name: args.build_name as string,
-      skill_index: args.skill_index as number | undefined,
-      link_count: args.link_count as number,
-      budget: args.budget as "league_start" | "mid_league" | "endgame" | undefined,
-      optimize_for: args.optimize_for as "dps" | "clear_speed" | "bossing" | "defense" | undefined,
-    });
   },
   // ========================================
   // Trade API Tools

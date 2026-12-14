@@ -156,11 +156,7 @@ Returns critical issues, warnings, and info with 0–10 health score. Uses Lua e
 
 | Tool | Purpose |
 |------|---------|
-| `analyze_skill_links` | Evaluate supports and detect build archetype |
-| `suggest_support_gems` | Ranked support recommendations with DPS estimates |
 | `validate_gem_quality` | Find gems needing quality, awakened paths, corruption |
-| `compare_gem_setups` | Side-by-side structural comparison |
-| `find_optimal_links` | Best support combo for a 4/5/6-link and budget |
 | `gem_upgrade_path` | Upgrade path (awakened variants, quality tiers) |
 
 **Budget tiers**: `league_start` `mid_league` `endgame`

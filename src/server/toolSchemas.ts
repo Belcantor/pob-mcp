@@ -2095,87 +2095,6 @@ export function getValidationToolSchemas(): any[] {
 export function getSkillGemToolSchemas(): any[] {
   return [
     {
-      name: "analyze_skill_links",
-      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Analyze skill gem setup and evaluate support gem choices. Detects build archetype, rates each support gem, and identifies issues with current setup.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          build_name: {
-            type: "string",
-            description: "Saved build to analyze. Omit it to read the build open in PoB (live, unsaved changes included); give a saved build's name (with or without .xml) to read that file instead.",
-          },
-          skill_index: {
-            type: "number",
-            description: "Which socket group to analyze, counting enabled groups that have gems from 0. Default: the main skill for the live build, the first group for a saved file.",
-          },
-        },
-        required: [],
-      },
-    },
-    {
-      name: "suggest_support_gems",
-      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Get support gem recommendations based on build archetype. Provides ranked suggestions with DPS estimates, cost, and reasoning.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          build_name: {
-            type: "string",
-            description: "Saved build to analyze. Omit it to read the build open in PoB (live, unsaved changes included); give a saved build's name (with or without .xml) to read that file instead.",
-          },
-          skill_index: {
-            type: "number",
-            description: "Which socket group to optimize, counting enabled groups that have gems from 0. Default: the main skill for the live build, the first group for a saved file.",
-          },
-          count: {
-            type: "number",
-            description: "Number of suggestions to return (default: 5)",
-          },
-          include_exceptional: {
-            type: "boolean",
-            description: "Include Exceptional gem recommendations (default: true)",
-          },
-          budget: {
-            type: "string",
-            description: "Budget tier: 'league_start', 'mid_league', or 'endgame' (default: 'endgame')",
-          },
-        },
-        required: [],
-      },
-    },
-    {
-      name: "compare_gem_setups",
-      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Compare multiple gem configurations side-by-side (structure only, no DPS).",
-      inputSchema: {
-        type: "object",
-        properties: {
-          build_name: {
-            type: "string",
-            description: "Build to test",
-          },
-          skill_index: {
-            type: "number",
-            description: "Which skill to test (default: 0)",
-          },
-          setups: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                name: { type: "string" },
-                gems: {
-                  type: "array",
-                  items: { type: "string" },
-                },
-              },
-              required: ["name", "gems"],
-            },
-            description: "Array of gem setups to compare (minimum 2)",
-          },
-        },
-        required: ["build_name", "setups"],
-      },
-    },
-    {
       name: "validate_gem_quality",
       description: "Check all gems for quality and level improvements. Identifies missing quality, Exceptional upgrade opportunities, and corruption targets. The quality and level checks cover every gem; Exceptional suggestions only cover the few supports in a hand-written table.",
       inputSchema: {
@@ -2191,36 +2110,6 @@ export function getSkillGemToolSchemas(): any[] {
           },
         },
         required: ["build_name"],
-      },
-    },
-    {
-      name: "find_optimal_links",
-      description: "DEPRECATED, will be removed: heuristic, not calculated by PoB. Rates gems from a small hand-written table, so most skills fall back to a 'Generic' archetype and the advice is unreliable. To compare supports, swap them with add_gem / remove_gem / toggle_gem and read lua_get_stats (build-optimization-sim playbook); for quality, use compare_gem_quality. Auto-generate a support gem combination for a skill based on budget and optimization goal. Provides step-by-step upgrade path.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          build_name: {
-            type: "string",
-            description: "Build to optimize",
-          },
-          skill_index: {
-            type: "number",
-            description: "Which skill to optimize (default: 0)",
-          },
-          link_count: {
-            type: "number",
-            description: "Number of links (4, 5, or 6)",
-          },
-          budget: {
-            type: "string",
-            description: "Budget tier: 'league_start', 'mid_league', or 'endgame' (default: 'endgame')",
-          },
-          optimize_for: {
-            type: "string",
-            description: "Optimization target: 'dps', 'clear_speed', 'bossing', or 'defense' (default: 'dps')",
-          },
-        },
-        required: ["build_name", "link_count"],
       },
     },
     {

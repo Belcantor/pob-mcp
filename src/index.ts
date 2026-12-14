@@ -310,8 +310,7 @@ class PoBMCPServer {
                                 'compare_trade_items', 'search_cluster_jewels',
                                 'generate_shopping_list',
                                 // Additional tools that can produce large responses:
-                                'validate_build', 'get_passive_upgrades', 'analyze_skill_links',
-                                'suggest_support_gems', 'find_optimal_links', 'compare_gem_setups',
+                                'validate_build', 'get_passive_upgrades',
                                 'lua_get_stats', 'suggest_masteries'];
 
         if (truncatedTools.includes(name)) {

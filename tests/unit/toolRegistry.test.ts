@@ -42,11 +42,11 @@ describe('tool registry', () => {
   });
 
   it('checks required arguments for tools outside the first three schema groups', async () => {
-    // compare_gem_setups is a skill-gem tool; the old check only read the general,
+    // validate_gem_quality is a skill-gem tool; the old check only read the general,
     // Lua and optimization groups, so a missing argument reached the handler.
     const deps: any = { toolGate: { checkGate: () => {} } };
-    await expect(routeToolCall('compare_gem_setups', { build_name: 'x' }, deps))
-      .rejects.toThrow(/missing required argument: setups/);
+    await expect(routeToolCall('validate_gem_quality', {}, deps))
+      .rejects.toThrow(/missing required argument: build_name/);
   });
 
   it('rejects an unknown tool', async () => {

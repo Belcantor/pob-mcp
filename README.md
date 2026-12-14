@@ -419,11 +419,7 @@ Returns critical issues, warnings, and info with actionable suggestions and an o
 
 | Tool | Description |
 |---|---|
-| `analyze_skill_links` | Evaluate support gems and detect build archetype |
-| `suggest_support_gems` | Ranked support gem recommendations with DPS estimates |
 | `validate_gem_quality` | Find gems needing quality, awakened upgrades, or corruption |
-| `compare_gem_setups` | Side-by-side structural comparison of gem configurations |
-| `find_optimal_links` | Auto-generate best support combo for a 4/5/6-link and budget |
 | `gem_upgrade_path` | Show upgrade path for a gem (awakened, quality variants) |
 
 **Budget tiers**: `league_start`, `mid_league`, `endgame`
