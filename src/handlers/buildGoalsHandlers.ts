@@ -2,6 +2,7 @@ import type { AnyLuaClient } from "../pobLuaBridge.js";
 import type { BuildIssue } from "../types.js";
 import { wrapHandler } from "../utils/errorHandling.js";
 import { findEmptyJewelSlots } from "../utils/jewelSlots.js";
+import { levelingAdjustment, lowPoolThreshold } from "../utils/levelingChecks.js";
 
 export interface BuildGoalsHandlerContext {
   getLuaClient: () => AnyLuaClient | null;
@@ -65,10 +66,33 @@ export async function handleGetBuildIssues(context: BuildGoalsHandlerContext) {
     const stats = await luaClient.getStats(ISSUES_FIELDS);
     const issues: BuildIssue[] = [];
 
+    // Level decides how strict the checks are. Unknown level: judge as endgame.
+    let buildLevel = 1;
+    let levelKnown = false;
+    try {
+      const buildInfo = await luaClient.getBuildInfo();
+      if (buildInfo?.level) { buildLevel = buildInfo.level; levelKnown = true; }
+    } catch { /* ignore - default to level 1 */ }
+    let config: any = null;
+    try { config = await luaClient.getConfig(); } catch { /* resists are then taken as PoB shows them */ }
+    const { leveling, resistBonus, penalty } = levelingAdjustment(levelKnown ? buildLevel : 100, config);
+    if (resistBonus > 0) {
+      issues.push({
+        severity: 'info',
+        category: 'resistance',
+        message: `PoB applies a ${penalty}% resistance penalty, too harsh for level ${buildLevel}. Resists below are ${resistBonus}% higher than PoB shows, to match your level. Set "resistancePenalty" in PoB's Config tab to your act.`,
+      });
+    }
+
     // Elemental resistances
     for (const r of ['Fire', 'Cold', 'Lightning'] as const) {
-      const val = (stats[`${r}Resist`] as number) ?? 0;
-      if (val < 0) {
+      const shown = (stats[`${r}Resist`] as number) ?? 0;
+      const val = shown < 75 ? Math.min(75, shown + resistBonus) : shown;
+      if (leveling) {
+        // Short of cap is normal in the campaign; below 0% is not.
+        if (val < 0) issues.push({ severity: 'warning', category: 'resistance', message: `${r} resist is ${val}% (negative)` });
+        else if (val < 75) issues.push({ severity: 'info', category: 'resistance', message: `${r} resist ${val}%` });
+      } else if (val < 0) {
         issues.push({ severity: 'error', category: 'resistance', message: `${r} resist is ${val}% (negative)` });
       } else if (val < 75) {
         issues.push({ severity: 'warning', category: 'resistance', message: `${r} resist ${val}% — ${75 - val}% short of cap` });
@@ -79,14 +103,9 @@ export async function handleGetBuildIssues(context: BuildGoalsHandlerContext) {
       }
     }
 
-    const chaos = (stats.ChaosResist as number) ?? 0;
-    // Get build level for tiered severity
-    let buildLevel = 1;
-    try {
-      const buildInfo = await luaClient.getBuildInfo();
-      buildLevel = buildInfo?.level ?? 1;
-    } catch { /* ignore - default to level 1 */ }
-
+    // The penalty covers chaos resist in PoE1 only.
+    const chaosBonus = process.env.POB_GAME === 'poe2' ? 0 : resistBonus;
+    const chaos = ((stats.ChaosResist as number) ?? 0) + chaosBonus;
     if (buildLevel >= 80 && chaos < -20) {
       issues.push({ severity: 'error', category: 'resistance', message: `Chaos resist is ${chaos}% at level ${buildLevel} — critically low for endgame. Aim for at least 0%, ideally 20%+.` });
     } else if (buildLevel >= 70 && chaos < -30) {
@@ -98,7 +117,8 @@ export async function handleGetBuildIssues(context: BuildGoalsHandlerContext) {
     // Health pools
     const life = (stats.Life as number) ?? 0;
     const es = (stats.EnergyShield as number) ?? 0;
-    if (life < 500 && es < 500) {
+    const lowPool = levelKnown ? lowPoolThreshold(buildLevel) : 500;
+    if (life < lowPool && es < lowPool) {
       issues.push({ severity: 'warning', category: 'survivability', message: `Low health pool — Life: ${life}, ES: ${es}` });
     }
 
@@ -175,7 +195,7 @@ export async function handleGetBuildIssues(context: BuildGoalsHandlerContext) {
           const slot = items.find((it: any) => it.slot === slotName);
           if (slot && (!slot.id || slot.id === 0)) {
             issues.push({
-              severity: 'warning',
+              severity: leveling ? 'info' : 'warning',
               category: 'items',
               message: `${slotName} slot is empty — equip an item for more stats.`,
             });
@@ -189,7 +209,7 @@ export async function handleGetBuildIssues(context: BuildGoalsHandlerContext) {
           issues.push({
             severity: emptyFlasks.length >= 3 ? 'error' : 'warning',
             category: 'items',
-            message: `${emptyFlasks.length}/5 flask slot(s) empty. Flasks are a major source of defense and offense.`,
+            message: `${emptyFlasks.length}/${flaskSlots.length} flask slot(s) empty. Flasks are a major source of defense and offense.`,
           });
         }
       }
