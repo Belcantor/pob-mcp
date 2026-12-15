@@ -1,6 +1,7 @@
 import type { AnyLuaClient } from "../pobLuaBridge.js";
 import type { BuildIssue } from "../types.js";
 import { wrapHandler } from "../utils/errorHandling.js";
+import { findEmptyJewelSlots } from "../utils/jewelSlots.js";
 
 export interface BuildGoalsHandlerContext {
   getLuaClient: () => AnyLuaClient | null;
@@ -154,19 +155,12 @@ export async function handleGetBuildIssues(context: BuildGoalsHandlerContext) {
     try {
       const items = await luaClient.getItems();
       if (Array.isArray(items)) {
-        // Find jewel slots that are empty (id === 0). PoB lists a slot for every socket on
-        // the tree, so only sockets whose passive node is allocated count as empty.
         let allocatedNodes: Set<number> | null = null;
         try {
           const tree = await luaClient.getTree();
           if (Array.isArray(tree?.nodes)) allocatedNodes = new Set((tree.nodes as any[]).map(Number));
         } catch { /* fall back to reporting every empty slot */ }
-        const jewelSlots = items.filter((it: any) => it.slot && /jewel/i.test(it.slot));
-        const emptyJewelSlots = jewelSlots.filter((it: any) => {
-          if (it.id && it.id !== 0) return false;
-          const nodeId = /^Jewel (\d+)$/.exec(it.slot)?.[1];
-          return !allocatedNodes || !nodeId || allocatedNodes.has(Number(nodeId));
-        });
+        const emptyJewelSlots = findEmptyJewelSlots(items, allocatedNodes);
         if (emptyJewelSlots.length > 0) {
           issues.push({
             severity: 'warning',

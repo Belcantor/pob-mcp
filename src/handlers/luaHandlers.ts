@@ -5,6 +5,7 @@ import { handleGetBuildIssues } from "./buildGoalsHandlers.js";
 import fs from "fs/promises";
 import path from "path";
 import { wrapHandler } from "../utils/errorHandling.js";
+import { resolveClassNames } from "../utils/classNames.js";
 import { sanitizeBuildName, buildFileName } from "../utils/pathSanitizer.js";
 
 /**
@@ -524,17 +525,6 @@ export async function handleLuaGetStats(context: LuaHandlerContext, category?: s
   });
 }
 
-const CLASS_NAMES: Record<number, string> = { 0:'Scion', 1:'Marauder', 2:'Ranger', 3:'Witch', 4:'Duelist', 5:'Templar', 6:'Shadow' };
-const ASCENDANCY_NAMES: Record<number, Record<number, string>> = {
-  0: {1:'Ascendant'},
-  1: {1:'Juggernaut', 2:'Berserker', 3:'Chieftain'},
-  2: {1:'Raider', 2:'Deadeye', 3:'Pathfinder'},
-  3: {1:'Occultist', 2:'Elementalist', 3:'Necromancer'},
-  4: {1:'Slayer', 2:'Gladiator', 3:'Champion'},
-  5: {1:'Inquisitor', 2:'Hierophant', 3:'Guardian'},
-  6: {1:'Assassin', 2:'Trickster', 3:'Saboteur'},
-};
-
 export async function handleLuaGetTree(context: LuaHandlerContext, includeNodeIds?: boolean) {
   return wrapHandler('get passive tree', async () => {
     await context.ensureLuaClient();
@@ -551,10 +541,10 @@ export async function handleLuaGetTree(context: LuaHandlerContext, includeNodeId
     if (tree && typeof tree === 'object') {
       textLines.push(`Tree Version: ${tree.treeVersion ?? 'Unknown'}`);
       const classId = tree.classId != null ? tree.classId : undefined;
-      const className = classId != null ? CLASS_NAMES[classId] : undefined;
+      const { className, ascendClassName } = await resolveClassNames(luaClient, tree);
       textLines.push(`Class: ${className ?? 'Unknown'} (ID: ${classId ?? 'Unknown'})`);
       const ascId = tree.ascendClassId != null ? tree.ascendClassId : undefined;
-      const ascName = classId != null && ascId != null && ascId > 0 ? ASCENDANCY_NAMES[classId]?.[ascId] : (ascId === 0 ? 'None' : undefined);
+      const ascName = ascId === 0 ? 'None' : ascendClassName;
       textLines.push(`Ascendancy: ${ascName ?? 'Unknown'} (ID: ${ascId ?? 'Unknown'})`);
 
       if (tree.secondaryAscendClassId) {

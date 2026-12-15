@@ -13,6 +13,7 @@ import {
 } from "../skillLinkOptimizer.js";
 import { BuildNotFoundError, openNamedBuild } from "../utils/liveBuild.js";
 import { resolveBuildDps } from "../utils/buildDps.js";
+import { resolveClassNames } from "../utils/classNames.js";
 
 export interface AdvancedOptimizationContext {
   buildService: BuildService;
@@ -91,8 +92,7 @@ export async function handleAnalyzeItems(
 
         // Get class info from tree
         const tree = await luaClient.getTree();
-        const classNames = ['Scion', 'Marauder', 'Ranger', 'Witch', 'Duelist', 'Templar', 'Shadow'];
-        className = classNames[tree.classId] || 'Unknown';
+        className = (await resolveClassNames(luaClient, tree)).className || 'Unknown';
       } catch (error) {
         if (!buildName) {
           throw new Error(
@@ -208,8 +208,7 @@ export async function handleOptimizeSkillLinks(
         // Get build type from tree/stats
         const tree = await luaClient.getTree();
         const stats = await luaClient.getStats(['TotalDPS', 'Life', 'EnergyShield']);
-        const classNames = ['Scion', 'Marauder', 'Ranger', 'Witch', 'Duelist', 'Templar', 'Shadow'];
-        const className = classNames[tree.classId];
+        const { className } = await resolveClassNames(luaClient, tree);
 
         buildArchetype = inferBuildArchetype(className, undefined, {
           life: stats.Life,

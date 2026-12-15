@@ -4,6 +4,7 @@ import type { BuildExportService } from "../services/buildExportService.js";
 import type { AnyLuaClient } from "../pobLuaBridge.js";
 import type { ExportContext } from "../utils/contextBuilder.js";
 import { wrapHandler } from "../utils/errorHandling.js";
+import { resolveClassNames } from "../utils/classNames.js";
 import path from "path";
 import { buildFileName } from "../utils/pathSanitizer.js";
 
@@ -264,8 +265,7 @@ export async function handleExportBuildSummary(context: ExportContext) {
   try { skills = await luaClient.getSkills(); } catch { /* best effort */ }
   try { tree = await luaClient.getTree(); } catch { /* best effort */ }
 
-  const classNames = ['Scion', 'Marauder', 'Ranger', 'Witch', 'Duelist', 'Templar', 'Shadow'];
-  const className = (tree?.classId != null ? classNames[tree.classId] : null) || info?.className || 'Unknown';
+  const className = (await resolveClassNames(luaClient, tree)).className || 'Unknown';
   const buildName = info?.name || 'Unnamed Build';
   const level = info?.level || '?';
   const ascendancy = info?.ascendClassName || '';
