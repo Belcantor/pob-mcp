@@ -10,7 +10,7 @@ set POB_DIR=%APPDATA%\Path of Building Community (PoE2)
 :: Always re-copy the API Lua files so updates to BuildOps.lua / Handlers.lua
 :: take effect on next launch without a separate manual install step.
 echo [LaunchPoE2PoBWithAPI] Syncing API Lua files...
-powershell.exe -ExecutionPolicy Bypass -File "%~dp0InstallTcpApi.ps1" -Game poe2
+powershell.exe -ExecutionPolicy Bypass -File "%~dp0InstallTcpApi.ps1" -Game poe2 -CheckUpdate
 if errorlevel 1 (
     echo.
     echo [LaunchPoE2PoBWithAPI] ERROR: Installation failed.

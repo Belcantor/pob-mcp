@@ -13,10 +13,15 @@
 #
 # PoE2: .\InstallTcpApi.ps1 -Game poe2   targets the separate
 # "Path of Building Community (PoE2)" install (LaunchPoE2PoBWithAPI.bat does this).
+#
+# -CheckUpdate: also ask GitHub for the latest PoB release. Our patch turns PoB's
+# own updater off, so when a newer release exists this writes its version to
+# API\update-available.txt and PoB shows it on the (disabled) update button.
 
 param(
     [ValidateSet('poe1', 'poe2')]
-    [string]$Game = 'poe1'
+    [string]$Game = 'poe1',
+    [switch]$CheckUpdate
 )
 
 Set-StrictMode -Version Latest
@@ -70,6 +75,32 @@ foreach ($file in $filesToCopy) {
     Write-Host "[2/3] Copied $file" -ForegroundColor Green
 }
 
+# -- Optional: is a newer PoB release out? ------------------------------------
+# Never fails the install: no network, no manifest or an odd version string
+# just means no notice.
+$updateFile = Join-Path $destApiDir "update-available.txt"
+if ($CheckUpdate) {
+    try {
+        $manifest = Join-Path $pobDir "manifest.xml"
+        $localText = ([xml](Get-Content -Path $manifest -Raw)).PoBVersion.Version.number
+        $repo = if ($Game -eq 'poe2') { 'PathOfBuilding-PoE2' } else { 'PathOfBuilding' }
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/PathOfBuildingCommunity/$repo/releases/latest" -TimeoutSec 5
+        $latestText = $release.tag_name.TrimStart('v')
+        if ([version]$latestText -gt [version]$localText) {
+            Set-Content -Path $updateFile -Value $latestText -Encoding ASCII -NoNewline
+            Write-Host "[update] PoB $latestText is out (you have $localText). To update: close PoB, open it with the normal shortcut, click Update, then relaunch the 'with Claude' shortcut." -ForegroundColor Yellow
+        } else {
+            Remove-Item -Path $updateFile -ErrorAction SilentlyContinue
+            Write-Host "[update] PoB $localText is the latest release" -ForegroundColor Green
+        }
+    } catch {
+        Write-Host "[update] Could not check for a PoB update ($($_.Exception.Message)) - skipping" -ForegroundColor DarkGray
+    }
+} else {
+    Remove-Item -Path $updateFile -ErrorAction SilentlyContinue
+}
+
 # -- Step 3: Patch Modules\Main.lua -------------------------------------------
 $mainLua = Join-Path $pobDir "Modules\Main.lua"
 if (-not (Test-Path $mainLua)) {
@@ -79,7 +110,7 @@ if (-not (Test-Path $mainLua)) {
 
 $content = Get-Content -Path $mainLua -Raw -Encoding UTF8
 $patchTag    = "-- [pob-mcp TCP API patch]"
-$patchVersionTag = "-- [pob-mcp TCP API patch] v2"   # bump when the Lua block changes
+$patchVersionTag = "-- [pob-mcp TCP API patch] v3"   # bump when the Lua block changes
 $insertBefore = "function main:DetectUnicodeSupport()"
 
 # An older patch version is present: strip its block (it sits just before the
@@ -113,7 +144,7 @@ if ($content -match [regex]::Escape($patchVersionTag)) {
     # Single-quoted here-string: PowerShell will NOT interpolate $-variables inside,
     # so Lua code is preserved verbatim.
     $tcpBlock = @'
-	-- [pob-mcp TCP API patch] v2
+	-- [pob-mcp TCP API patch] v3
 	-- Start the TCP API server when POB_API_TCP=1 (set by LaunchPoBWithAPI.bat).
 	-- Pumped via onFrameFuncs each GUI frame so it never blocks the UI.
 	if os.getenv('POB_API_TCP') == '1' then
@@ -138,10 +169,22 @@ if ($content -match [regex]::Escape($patchVersionTag)) {
 					end
 					-- The "Check for Update" button (same spot, shown when no update is pending)
 					-- would call the stubbed CheckForUpdate below and silently do nothing.
-					-- Grey it out and say why instead.
+					-- Grey it out and say why instead. If the launcher found a newer
+					-- release (API/update-available.txt), name it so the user knows
+					-- to update through the normal PoB shortcut.
+					local newVersion
+					local uf = io.open(apiBase .. '/API/update-available.txt', 'r')
+					if uf then
+						newVersion = (uf:read('*l') or ''):match('^%s*([%d%.]+)')
+						uf:close()
+					end
 					if self.controls and self.controls.checkUpdate then
-						self.controls.checkUpdate.label = function() return "Updates off (API)" end
+						local label = newVersion and ('^xFFD700v' .. newVersion .. ' out (API)') or 'Updates off (API)'
+						self.controls.checkUpdate.label = function() return label end
 						self.controls.checkUpdate.enabled = function() return false end
+					end
+					if newVersion then
+						ConPrintf('[PoB API] PoB %s is available. Close PoB, open it with the normal shortcut, click Update, then relaunch via the Claude shortcut.', newVersion)
 					end
 					-- Suppress the "Update Available" toast that PoB pushes from Main:Tick()
 					-- when launch.updateAvailable is set. Three layers of defense so the
