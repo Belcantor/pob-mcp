@@ -8,8 +8,14 @@
  * (get_equipped_items for display, analyze_item_mods for identification).
  */
 
+import { applyRange } from "../services/itemParser.js";
+
 export interface ParsedModLine {
-  /** The display text with {tag} markers stripped. */
+  /**
+   * The display text with {tag} markers stripped. PoB can store a mod as its
+   * range plus the roll (`{range:0.444}+(20-29) to maximum Life`); such lines
+   * are resolved to the value the item has (`+24 to maximum Life`).
+   */
   line: string;
   /** enchant | implicit | explicit | crafted | fractured | scourge | crucible */
   type: string;
@@ -21,6 +27,11 @@ const ITEM_TRAILER_LINES = new Set([
   "Veiled Prefix", "Veiled Suffix", "Elder Item", "Shaper Item",
   "Warlord Item", "Crusader Item", "Redeemer Item", "Hunter Item",
 ]);
+
+const toNumber = (value: string | undefined): number | undefined => {
+  const n = parseFloat(value ?? "");
+  return Number.isFinite(n) ? n : undefined;
+};
 
 /**
  * Parse PoB internal item raw text to extract mod lines. After the
@@ -48,18 +59,22 @@ export function parseItemRawMods(raw: string | undefined): ParsedModLine[] {
     if (/^[A-Z][A-Za-z ]+:\s/.test(rawLine) && !/^[+\-\d]/.test(rawLine)) continue;
 
     let crafted = false, fractured = false, scourge = false, crucible = false;
-    const displayLine = rawLine
-      .replace(/\{(\w+)(?::[^}]*)?\}/g, (_m, tag) => {
+    let range: number | undefined, corruptedRange: number | undefined;
+    const strippedLine = rawLine
+      .replace(/\{(\w+)(?::([^}]*))?\}/g, (_m, tag, value) => {
         if (tag === "crafted") crafted = true;
         else if (tag === "fractured") fractured = true;
         else if (tag === "scourge") scourge = true;
         else if (tag === "crucible") crucible = true;
+        else if (tag === "range") range = toNumber(value);
+        else if (tag === "corruptedRange") corruptedRange = toNumber(value);
         return "";
       })
       .replace(/\s*\((implicit|enchant|crafted|fractured)\)\s*$/, "")
       .trim();
 
-    if (!displayLine) continue;
+    if (!strippedLine) continue;
+    const displayLine = applyRange(strippedLine, range, 1, corruptedRange);
 
     const totalSoFar = enchantCount + implicitCount;
     let type: string;

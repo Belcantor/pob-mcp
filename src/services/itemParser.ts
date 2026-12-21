@@ -195,7 +195,7 @@ const roundTo = (v: number, dp: number) => {
  * so a mod whose displayed precision differs from its written range can be out
  * in the last digit. Exact values are a Lua bridge job.
  */
-function applyRange(line: string, range: number | undefined, scalar: number, corrupted?: number): string {
+export function applyRange(line: string, range: number | undefined, scalar: number, corrupted?: number): string {
   let precision = 0;
   let out = line;
   // `corruptedRange` is the corruption multiplier (the item editor's 0.78..1.22

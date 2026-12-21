@@ -44,6 +44,33 @@ describe('parseItemRawMods', () => {
     expect(parseItemRawMods(undefined)).toEqual([]);
     expect(parseItemRawMods('')).toEqual([]);
   });
+
+  // PoB (PoE2) 0.27.0 stores imported mods as a range plus the roll.
+  it('resolves stored rolls to the value the item has', () => {
+    const raw = `Rarity: RARE
+Gloom Clutches
+Suede Bracers
+Implicits: 1
+{tags:resource,life}{range:0.5}(2-4) Life Regeneration per second
+{tags:defences,evasion}{prefix}{range:0.857143}(6-13)% increased Evasion Rating
+{tags:resource,life}{prefix}{range:0.444444}+(20-29) to maximum Life
+{tags:resource,life}{suffix}{range:0}Gain (4-6) Life per enemy killed
+{fractured}{range:1}Adds (6-9) to (11-16) Physical Damage
+{tags:attack}{suffix}Gain 2 Life per Enemy Hit with Attacks`;
+    expect(parseItemRawMods(raw)).toEqual([
+      { line: '3 Life Regeneration per second', type: 'implicit' },
+      { line: '12% increased Evasion Rating', type: 'explicit' },
+      { line: '+24 to maximum Life', type: 'explicit' },
+      { line: 'Gain 4 Life per enemy killed', type: 'explicit' },
+      { line: 'Adds 9 to 16 Physical Damage', type: 'fractured' },
+      { line: 'Gain 2 Life per Enemy Hit with Attacks', type: 'explicit' },
+    ]);
+  });
+
+  it('keeps a range that has no stored roll', () => {
+    const raw = 'Implicits: 0\n+(20-29) to maximum Life';
+    expect(parseItemRawMods(raw)[0].line).toBe('+(20-29) to maximum Life');
+  });
 });
 
 describe('parseItemLevel', () => {
