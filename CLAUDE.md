@@ -189,6 +189,6 @@ The file path is still always written as a persistence backup — the user may n
 
 - **Do not modify the user's existing builds** without explicit permission. Creating test builds is fine.
 - `POE_SESSION_ID` is a sensitive cookie (like a password). Never commit or log it.
-- In TCP mode, `load_build_xml` and `new_build` are rejected — the user controls which build is open via the PoB GUI.
+- In TCP mode, PoB's TCP server rejects the raw `load_build_xml` and `new_build` actions; `PoBLuaTcpClient` opens and creates builds through `open_build_xml` instead, which switches the GUI to that build.
 - **Opening a build never discards unsaved changes.** PoB's Lua refuses with `UNSAVED_CHANGES` when the open build has unsaved edits. Don't work around it: ask the user to save (or whether to discard). `loadBuildXml(..., { force: true })` is only for reloading the same build (restore_snapshot).
 - To analyse a named build, use `openNamedBuild()` (`src/utils/liveBuild.ts`): it errors on a name with no file instead of analysing whatever is open.
